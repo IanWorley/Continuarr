@@ -69,12 +69,6 @@ potential-bugs:
     active: true
   CastNullableToNonNullableType:
     active: true
-  CharArrayToStringCall:
-    active: true
-  DontDowncastCollectionTypes:
-    active: true
-  DoubleMutabilityForCollection:
-    active: true
   ElseCaseInsteadOfExhaustiveWhen:
     active: true
   EqualsAlwaysReturnsTrueOrFalse:
@@ -94,12 +88,6 @@ potential-bugs:
   ImplicitUnitReturnType:
     active: true
   InvalidRange:
-    active: true
-  IteratorHasNextCallsNextMethod:
-    active: true
-  IteratorNotThrowingNoSuchElementException:
-    active: true
-  MapGetWithNotNullAssertionOperator:
     active: true
   MissingPackageDeclaration:
     active: true
@@ -135,8 +123,6 @@ potential-bugs:
     active: true
 
 performance:
-  ForEachOnRange:
-    active: true
   UnnecessaryInitOnArray:
     active: true
   UnnecessaryPartOfBinaryExpression:
@@ -242,10 +228,6 @@ style:
     ignoreNumbers: ['-1', '0', '1']
   SerialVersionUIDInSerializableClass:
     active: true
-  UnnecessaryApply:
-    active: true
-  UnnecessaryLet:
-    active: true
   UnusedImport:
     active: true
   UnusedParameter:
@@ -267,14 +249,32 @@ style:
     # detekt exempts java.util.* by default, which would let java.util.Random past ForbiddenImport.
     excludeImports: []
 
-complexity:
-  NestedScopeFunctions:
-    active: true
-
 coroutines:
   GlobalCoroutineUsage:
     active: true
   SleepInsteadOfDelay:
     active: true
   SuspendFunSwallowedCancellation:
+    active: true
+
+standard-library:
+  CharArrayToStringCall:
+    active: true
+  DontDowncastCollectionTypes:
+    active: true
+  DoubleMutabilityForCollection:
+    active: true
+  ForEachOnRange:
+    active: true
+  IteratorHasNextCallsNextMethod:
+    active: true
+  IteratorNotThrowingNoSuchElementException:
+    active: true
+  MapGetWithNotNullAssertionOperator:
+    active: true
+  NestedScopeFunctions:
+    active: true
+  UnnecessaryApply:
+    active: true
+  UnnecessaryLet:
     active: true
