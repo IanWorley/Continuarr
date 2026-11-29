@@ -1,0 +1,15 @@
+{
+	// Tiers are defined in AGENTS.md under "Open a PR".
+	// The Codex connector is the AI reviewer for medium and high risk.
+	"reviewers": {
+		"low": [],
+		"medium": ["chatgpt-codex-connector"],
+		"high": ["chatgpt-codex-connector"]
+	},
+	// Auth, security, and secret handling always wait for Ian.
+	"humanApprovalFor": ["high"],
+	"autoMergeFor": ["low", "medium"],
+	"mergeMethod": "squash",
+	// Continuarr has no deploy yet. Phase 9 ships the Docker image, and its version check goes here.
+	"deployCheck": null
+}
