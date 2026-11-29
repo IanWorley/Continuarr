@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Fast static checks on what this commit stages. Turn hooks on with: git config core.hooksPath .githooks
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+staged() { git diff --cached --name-only --diff-filter=ACMR -- "$@" | grep -q .; }
+
+if staged frontend/; then
+	echo "pre-commit: oxlint and tsc in frontend/"
+	(cd frontend && npm run --silent lint && npm run --silent typecheck)
+fi
+if staged scripts/ .claude/skills/verify-continuarr/ docs/internals/ frontend/src/router.tsx backend/openapi.json; then
+	echo "pre-commit: primitives catalog and feature map"
+	python3 scripts/check_primitives.py
+	python3 .claude/skills/verify-continuarr/scripts/map_check.py
+fi

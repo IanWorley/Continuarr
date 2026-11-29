@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the checks in .github/workflows on this machine, in CI's order, stopping at the first failure.
 
-Usage: python3 scripts/ci_local.py [backend|frontend] [--agent | --manual] [--model MODEL] [--effort EFFORT]
+Usage: python3 scripts/ci_local.py [backend|frontend|checks] [--agent | --manual] [--model MODEL] [--effort EFFORT]
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-Job = Literal["backend", "frontend"]
+Job = Literal["backend", "frontend", "checks"]
 Result = Literal["pass", "fail", "not run"]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -169,7 +169,12 @@ FRONTEND_STEPS = (
     Step("frontend", "Build", "vite build", FRONTEND_DIR, ("dist/index.html", "dist/assets/*")),
 )
 
-STEPS: dict[Job, tuple[Step, ...]] = {"backend": BACKEND_STEPS, "frontend": FRONTEND_STEPS}
+CHECKS_STEPS = (
+    Step("checks", "Primitives catalog", "python3 scripts/check_primitives.py", REPO_ROOT),
+    Step("checks", "Feature map", "python3 .claude/skills/verify-continuarr/scripts/map_check.py", REPO_ROOT),
+)
+
+STEPS: dict[Job, tuple[Step, ...]] = {"backend": BACKEND_STEPS, "frontend": FRONTEND_STEPS, "checks": CHECKS_STEPS}
 
 
 def major_version(text: str) -> int:
@@ -240,7 +245,8 @@ def check_frontend_steps() -> str | None:
     return None
 
 
-PREREQUISITES = {"backend": (check_java, check_gradle_wrapper, check_docker), "frontend": (check_node, check_frontend_steps)}
+PREREQUISITES = {"backend": (check_java, check_gradle_wrapper, check_docker), "frontend": (check_node, check_frontend_steps),
+                 "checks": ()}
 
 
 def step_env() -> dict[str, str]:
@@ -338,7 +344,8 @@ def print_paste_block(results: dict[Step, Result], counts: dict[Job, Counts],
     print("\n| Suite | Tests passed | Result |\n|-------|--------------|--------|")
     for job in dict.fromkeys(step.job for step in results):
         job_counts = counts.get(job)
-        tests = f"{job_counts.passed}/{job_counts.total}" if job_counts else "not run"
+        has_tests = any(step.counts is not None for step in results if step.job == job)
+        tests = f"{job_counts.passed}/{job_counts.total}" if job_counts else "not run" if has_tests else "n/a"
         # A suite passes only when its whole CI job does.
         passed = all(result == "pass" for step, result in results.items() if step.job == job)
         print(f"| {job.capitalize()} | {tests} | {PASS_MARK if passed else FAIL_MARK} |")

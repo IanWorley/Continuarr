@@ -31,6 +31,7 @@ Preconditions:
 - **Sign out.** Choose `Sign out`. Step `04-signed-out` is at `/login` with the heading `Sign in`.
 - **Side effect.** `session-probe.json` holds `"before": 401, "signedIn": 200, "signedOut": 401`. The session authenticated a protected endpoint, and signing out ended it.
 - **Session required.** Open `/` again. Step `05-home-needs-session` is at `/login`.
+- **Signed-in username.** The shell reads the username from `GET /api/v1/auth`. Run `control.sh login`, then `control.sh request GET /api/v1/auth --contains '"username"'`. Without a session it answers `401`.
 
 ## Gotchas
 

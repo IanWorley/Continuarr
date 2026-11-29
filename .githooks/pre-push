@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# detekt resolves types, so it compiles the backend. It runs here rather than on every commit.
+# Turn hooks on with: git config core.hooksPath .githooks
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# Compare against what the remote already has; a new branch compares against origin/main.
+base="$(git rev-parse --verify --quiet '@{push}' || git merge-base HEAD origin/main)"
+if git diff --name-only "$base" HEAD -- backend/ | grep -q .; then
+	echo "pre-push: detekt in backend/"
+	(cd backend && ./gradlew --quiet detektMain detektTest)
+fi

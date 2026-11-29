@@ -2,6 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FEATURES_DIR="$(dirname "$SCRIPT_DIR")/features"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 
 STATE_HOME="${CONTINUARR_VERIFY_HOME:-$HOME/.local/state/continuarr-verify}"
@@ -20,6 +21,8 @@ FRONTEND_READY_TIMEOUT_SECONDS=120
 STOP_TIMEOUT_SECONDS=30
 PROBE_TIMEOUT_SECONDS=5
 CONTAINER_REAP_TIMEOUT_SECONDS=30
+HTTP_NO_CONTENT=204
+HOOKS_PATH=.githooks
 
 die() { echo "control.sh: $*" >&2; exit 1; }
 port_owner() { lsof -nP -tiTCP:"$1" -sTCP:LISTEN 2>/dev/null | head -n 1 || true; }
@@ -33,6 +36,9 @@ is_ours() {
 	pid="$(read_state "$1.pid")"
 	is_alive "$pid" && [[ "$(started_at "$pid")" == "$(read_state "$1.started")" ]]
 }
+
+# True when the process recorded as $1 is still the one this run started and it listens on port $2.
+owns_port() { [[ "$(port_owner "$2")" == "$(read_state "$1.pid")" ]] && is_ours "$1"; }
 
 wait_for() {
 	local timeout="$1" pid="$2" what="$3"
@@ -119,7 +125,6 @@ doctor() {
 	check() {
 		if "${@:2}" >/dev/null 2>&1; then echo "ok    $1"; else echo "FAIL  $1"; failures=$((failures + 1)); fi
 	}
-	owns_port() { [[ "$(port_owner "$2")" == "$(read_state "$1.pid")" ]] && is_ours "$1"; }
 	same_checkout() { [[ "$(read_state repo-root)" == "$REPO_ROOT" ]]; }
 	same_revision() { [[ "$(read_state revision)" == "$(git -C "$REPO_ROOT" rev-parse HEAD)" ]]; }
 
@@ -132,6 +137,7 @@ doctor() {
 	check "HEAD is the launched revision $(read_state revision)" same_revision
 	echo "info  setup status: $(curl -sf --max-time "$PROBE_TIMEOUT_SECONDS" "$FRONTEND_URL/api/setup" || echo unreachable)"
 	echo "info  node $(node --version), frontend/.nvmrc pins $(cat "$REPO_ROOT/frontend/.nvmrc")"
+	echo "info  git hooks: $(git -C "$REPO_ROOT" config core.hooksPath || echo "off; run git config core.hooksPath $HOOKS_PATH")"
 	((failures == 0)) || die "$failures check(s) failed"
 }
 
@@ -151,18 +157,88 @@ ensure_playwright() {
 }
 
 drive() {
-	local journey="${1:-}"
+	local journey="${1:-}" record="${2:-}"
 	local script="$SCRIPT_DIR/journeys/$journey.mjs"
-	[[ -n "$journey" && -f "$script" ]] || die "usage: control.sh drive <journey>; journeys: $(ls "$SCRIPT_DIR/journeys" | sed 's/\.mjs$//' | tr '\n' ' ')"
+	[[ -n "$journey" && -f "$script" && ( -z "$record" || "$record" == --record ) ]] ||
+		die "usage: control.sh drive <journey> [--record]; journeys: $(ls "$SCRIPT_DIR/journeys" | sed 's/\.mjs$//' | tr '\n' ' ')"
 	doctor >/dev/null
 	ensure_playwright
-	CONTINUARR_VERIFY_TOOLS="$TOOLS_DIR" \
+	# Video needs Playwright's own ffmpeg, which it skips downloading once present.
+	[[ -z "$record" ]] || node "$TOOLS_DIR/node_modules/playwright-core/cli.js" install ffmpeg >/dev/null
+	CONTINUARR_VERIFY_RECORD="${record:+1}" \
+		CONTINUARR_VERIFY_TOOLS="$TOOLS_DIR" \
 		CONTINUARR_VERIFY_RUN_DIR="$RUN_DIR" \
 		CONTINUARR_VERIFY_EVIDENCE="$(read_state evidence-dir)/$journey-$(date -u +%H%M%S)" \
 		CONTINUARR_FRONTEND_URL="$FRONTEND_URL" \
 		CONTINUARR_BACKEND_URL="$BACKEND_URL" \
 		CONTINUARR_SETUP_TOKEN="$(token 2>/dev/null || true)" \
 		node "$script"
+}
+
+json_field() { node -e 'process.stdout.write(String(require(process.argv[1])[process.argv[2]]))' "$1" "$2"; }
+csrf_token() { awk '$6 == "XSRF-TOKEN" { print $7 }' "$RUN_DIR/cookies.txt"; }
+
+# Signs in as the admin that the first-run-setup journey created, and keeps the session for request.
+login() {
+	doctor >/dev/null
+	local credentials="$RUN_DIR/admin-credentials.json" jar="$RUN_DIR/cookies.txt" status
+	[[ -f "$credentials" ]] || die "no admin recorded for this run; run drive first-run-setup first"
+	rm -f "$jar"
+	curl -sf -o /dev/null -c "$jar" "$BACKEND_URL/api/csrf" || die "GET /api/csrf failed"
+	status="$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" -c "$jar" -H "X-XSRF-TOKEN: $(csrf_token)" \
+		--data-urlencode "username=$(json_field "$credentials" username)" \
+		--data-urlencode "password=$(json_field "$credentials" password)" "$BACKEND_URL/api/login")"
+	[[ "$status" == "$HTTP_NO_CONTENT" ]] || die "POST /api/login answered $status"
+	echo "Signed in as $(json_field "$credentials" username)"
+}
+
+# Sends one request with the login session and the CSRF header, and keeps the exchange as evidence.
+request() {
+	local method="${1:-}" path="${2:-}" contains="" data=""
+	[[ -n "$method" && "$path" == /* ]] || die "usage: control.sh request METHOD /path [--data <json>] [--contains <text>]"
+	shift 2
+	while (($#)); do
+		case "$1" in
+			--contains) contains="${2:-}"; shift 2 ;;
+			--data) data="${2:-}"; shift 2 ;;
+			*) die "unknown request option $1" ;;
+		esac
+	done
+	[[ -f "$RUN_DIR/cookies.txt" ]] || die "no session; run login first"
+	local evidence_dir evidence status args count
+	evidence_dir="$(read_state evidence-dir)"
+	# Numbered, since several requests can land in the same second.
+	count="$(find "$evidence_dir" -maxdepth 1 -name 'request-*.txt' | wc -l | tr -d ' ')"
+	evidence="$evidence_dir/request-$(printf '%03d' "$((count + 1))")-$method.txt"
+	args=(-s -o "$evidence.body" -w '%{http_code}' -X "$method" -b "$RUN_DIR/cookies.txt" -c "$RUN_DIR/cookies.txt"
+		-H "X-XSRF-TOKEN: $(csrf_token)")
+	[[ -z "$data" ]] || args+=(-H 'Content-Type: application/json' --data "$data")
+	status="$(curl "${args[@]}" "$BACKEND_URL$path")"
+	{ echo "$method $path -> $status"; cat "$evidence.body"; echo; } >"$evidence"
+	rm -f "$evidence.body"
+	cat "$evidence"
+	[[ -z "$contains" ]] || grep -qF -- "$contains" "$evidence" || die "$method $path did not contain $contains"
+}
+
+# Proves the running backend is healthy and was launched from the expected commit.
+health() {
+	[[ "${1:-}" == --sha && -n "${2:-}" ]] || die "usage: control.sh health --sha <sha>"
+	local expected launched
+	expected="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$2^{commit}")" || die "$2 is not a commit in this checkout"
+	launched="$(read_state revision)"
+	[[ -n "$launched" ]] || die "no instance recorded; run launch"
+	owns_port backend-app "$BACKEND_PORT" || die "the backend on port $BACKEND_PORT is not the one this run launched; run doctor"
+	backend_ready || die "backend health is not UP"
+	[[ "$launched" == "$expected" ]] || die "the running backend was launched at $launched, not $expected"
+	echo "ok    backend UP at $launched"
+}
+
+map() {
+	case "${1:-}" in
+		--check) python3 "$SCRIPT_DIR/map_check.py" ;;
+		"") ls "$FEATURES_DIR" | sed 's/\.md$//' | grep -v '^README$' ;;
+		*) [[ -f "$FEATURES_DIR/$1.md" ]] || die "no feature $1; run map for the list"; cat "$FEATURES_DIR/$1.md" ;;
+	esac
 }
 
 stop_process() {
@@ -196,7 +272,11 @@ case "${1:-}" in
 	launch) launch ;;
 	doctor) doctor ;;
 	token) token ;;
-	drive) drive "${2:-}" ;;
+	drive) drive "${2:-}" "${3:-}" ;;
+	login) login ;;
+	request) shift; request "$@" ;;
+	health) health "${2:-}" "${3:-}" ;;
+	map) map "${2:-}" ;;
 	cleanup) cleanup ;;
-	*) die "usage: control.sh launch | doctor | token | drive <journey> | cleanup" ;;
+	*) die "usage: control.sh launch | doctor | token | drive <journey> [--record] | login | request METHOD /path [--data <json>] [--contains <text>] | health --sha <sha> | map [<feature> | --check] | cleanup" ;;
 esac
