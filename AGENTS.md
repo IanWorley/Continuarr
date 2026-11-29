@@ -42,7 +42,10 @@ Write commit messages and PR titles as Conventional Commits. Scope them `backend
 - For a user-facing change, run the verify-continuarr skill too, and cite its run ID.
 - Before you open the PR, attack it with `/interrogate` and `/blast-radius`, and fix the real findings.
 - In the PR body, also show a planted failure for any new check, and list the known gaps.
-- Agents never merge a PR or push to `main`.
+- Agents may merge their own PR once it clears its risk tier. Agents never push to `main`.
+  - Low (docs, tests, CI, dependency bumps): CI is green.
+  - Medium (any other change): CI is green, the Codex connector reviewed it, and the PR cites a verify-continuarr run.
+  - High (auth, security, or secret handling): Ian approves and merges.
 
 ## Documentation
 
