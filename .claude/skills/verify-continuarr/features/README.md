@@ -25,6 +25,8 @@ This directory is the maintained source for verifying Continuarr's user-facing b
 
 Each feature file starts with an H1 title and one paragraph about the user-visible behavior. Four H2 sections follow, in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with control.sh`, and `Gotchas`. Keep implementation details out. Name only user paths, stable handles, required state, commands, and observable proof.
 
+Every page route in `frontend/src/router.tsx` and every API path in `backend/openapi.json` appears in backticks in some feature file. `control.sh map --check` enforces that in CI, and fails on a path no route has anymore.
+
 ## Features
 
 - [First-run setup](./first-run-setup.md) covers the setup redirect, token and password errors, admin creation, and the closed setup page.

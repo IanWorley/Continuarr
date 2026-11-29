@@ -1,0 +1,24 @@
+name: Cleanup
+description: Code, docs, or tests to remove or simplify once a condition holds.
+title: "Cleanup: "
+labels: [cleanup, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What to remove or simplify }
+    validations: { required: true }
+  - type: textarea
+    id: ready-when
+    attributes:
+      label: Ready when
+      description: A condition anyone can check true or false, such as "no caller of X remains" or "#123 is merged".
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: Why it can go }
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: [P0, P1, P2, P3]
+    validations: { required: true }

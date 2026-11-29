@@ -1,0 +1,33 @@
+name: Friction
+description: A durable, reproducible papercut that cost an agent or a person time on a PR.
+title: "Friction: "
+labels: [friction, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: One papercut per issue. Search open `friction` issues first. Keep secrets, tokens, and server URLs out.
+  - type: textarea
+    id: what-happened
+    attributes: { label: What happened }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected or wanted }
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes: { label: How to reproduce }
+    validations: { required: true }
+  - type: textarea
+    id: cost
+    attributes: { label: Cost (time, retries, wrong output) }
+  - type: textarea
+    id: files
+    attributes: { label: Relevant files or commands }
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: P0 blocks agents or users now. P1 costs time on most PRs. P2 is worth fixing. P3 is nice to have.
+      options: [P0, P1, P2, P3]
+    validations: { required: true }

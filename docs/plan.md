@@ -14,13 +14,15 @@ positions, and unwatches between them.
 
 ## Non-goals (v1)
 
-- Webhooks (polling only)
-- Emby or other servers
-- Per-user logins (admin only)
-- Admin password recovery
-- Trakt integration
-- Notifications
-- A permanent sync ignore list
+Don't propose these for v1. Each says when to revisit it.
+
+- Webhooks (polling only). Revisit if polling can't keep resume positions current within the conflict window.
+- Emby or other servers. Revisit if users ask for one after v1 ships.
+- Per-user logins (admin only). Revisit if people other than the admin need to see their own history.
+- Admin password recovery. Revisit if a reset through the database or a new install stops being acceptable.
+- Trakt integration. Revisit after v1 ships.
+- Notifications. Revisit if auto-trips go unnoticed for long.
+- A permanent sync ignore list. Revisit if admins keep correcting the same items.
 
 ## Stack
 
@@ -319,9 +321,12 @@ never the token.
 - `./gradlew bootJar` packages `frontend/dist` as static resources, so run `npm run build` in
   `frontend/` first; it fails if there is no build. Gradle never runs Node, so `test` and
   `bootTestRun` don't need it (tests use a stand-in `index.html`).
-- `python3 scripts/ci_local.py` — runs both CI jobs on your machine; pass `backend` or `frontend` for one.
+- `python3 scripts/ci_local.py` — runs every CI job on your machine; pass `backend`, `frontend`, or `checks` for one.
 - CI runs on every PR and push to `main`: `.github/workflows/backend.yml` runs `./gradlew detektMain
-  detektTest` and then `./gradlew test`; `.github/workflows/frontend.yml` runs `npm ci` and `npm run check`.
+  detektTest` and then `./gradlew test`; `.github/workflows/frontend.yml` runs `npm ci` and `npm run check`;
+  `.github/workflows/checks.yml` checks the primitives catalog and the verify skill's feature map.
+- `scripts/upgrade_check.sh` — starts `main` on an empty Postgres, restores a backup of it, and starts this
+  checkout on the copy. `.github/workflows/upgrade.yml` runs it on changelog PRs and weekly.
 
 ## Milestones and phases
 

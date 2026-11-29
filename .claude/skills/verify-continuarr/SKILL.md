@@ -42,6 +42,27 @@ Run it first whenever something looks off. It changes nothing. It checks that th
 
 A journey is a Playwright script in `scripts/journeys/` that drives Chrome by ARIA role and label. It fails with a non-zero exit at the first assertion that does not hold. `drive` runs `doctor` first and installs `playwright-core` into the tools directory on first use. To cover a new path, add `scripts/journeys/<feature>.mjs` that calls `runJourney` from `scripts/journey.mjs`, then add a feature file for it.
 
+To record a video of the journey too, add `--record`. The `.webm` lands in the journey's evidence directory. Use it for a change whose motion or timing matters.
+
+## Request
+
+```sh
+.claude/skills/verify-continuarr/scripts/control.sh login
+.claude/skills/verify-continuarr/scripts/control.sh request GET /api/v1/auth --contains '"username":"admin"'
+.claude/skills/verify-continuarr/scripts/control.sh request PUT /api/v1/jellyfin/connection --data '{"url":"http://localhost:8096","apiKey":"k"}'
+```
+
+`login` signs in as the admin that `drive first-run-setup` created and keeps the session in the run directory. `request` sends one call to the backend with that session and the CSRF header, and prints the status and body. With `--contains`, it exits non-zero unless the response has that text. Each exchange is saved as `request-NNN-<method>.txt` in the run's evidence directory. Use it for API proof and for a side effect read back through a second view.
+
+## Map
+
+```sh
+.claude/skills/verify-continuarr/scripts/control.sh map
+.claude/skills/verify-continuarr/scripts/control.sh map --check
+```
+
+`map` lists the feature files, and `map <feature>` prints one. `map --check` fails when a page route in `frontend/src/router.tsx` or an API path in `backend/openapi.json` has no feature file, or a feature file names a path the app no longer has. CI runs it on every PR. When you add a route or endpoint, name it in a feature file in backticks, such as `` `GET /api/v1/auth` ``.
+
 ## Evidence
 
 Each launch writes to `~/.local/state/continuarr-verify/evidence/<run-id>/`. Set `CONTINUARR_VERIFY_HOME` to move the root. The directory holds `backend.log`, `frontend.log`, `npm-ci.log`, and one directory per journey attempt, named `<journey>-<HHMMSS>` in UTC, so a rerun never mixes with an earlier attempt:
@@ -68,5 +89,9 @@ Run it after every launch, including a failed one. It stops the four processes t
 | `control.sh launch` | Starts the backend and frontend, waits until both are usable |
 | `control.sh doctor` | Read-only health and ownership check, non-zero on failure |
 | `control.sh token` | Prints the current setup token from the backend log |
-| `control.sh drive <journey>` | Runs `scripts/journeys/<journey>.mjs` and writes its evidence |
+| `control.sh drive <journey> [--record]` | Runs `scripts/journeys/<journey>.mjs` and writes its evidence, plus a video with `--record` |
+| `control.sh login` | Signs in as the run's admin for `request` |
+| `control.sh request METHOD /path [--data <json>] [--contains <text>]` | One signed-in API call, saved as evidence |
+| `control.sh health --sha <sha>` | Checks that health is `UP` and the instance was launched at that commit |
+| `control.sh map [<feature> \| --check]` | Lists or prints feature files, or checks them against the routes |
 | `control.sh cleanup` | Stops what `launch` started, keeps the evidence |

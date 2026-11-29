@@ -2,9 +2,9 @@ plugins {
 	kotlin("jvm") version "2.4.21"
 	kotlin("plugin.spring") version "2.4.21"
 	kotlin("plugin.jpa") version "2.4.21"
-	id("org.springframework.boot") version "4.1.2"
+	id("org.springframework.boot") version "4.2.0"
 	id("io.spring.dependency-management") version "1.1.7"
-	id("dev.detekt") version "2.0.0-alpha.6"
+	id("dev.detekt") version "2.0.0-alpha.7"
 }
 
 group = "xyz.ianworley"
@@ -20,7 +20,7 @@ repositories {
 	mavenCentral()
 }
 
-extra["springModulithVersion"] = "2.1.2"
+extra["springModulithVersion"] = "2.2.0"
 
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -29,7 +29,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
-	implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0")
+	implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1")
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 	implementation("tools.jackson.module:jackson-module-kotlin")
 	// springdoc reads Kotlin nullability through Jackson 2, which marks non-null fields as required in the spec.

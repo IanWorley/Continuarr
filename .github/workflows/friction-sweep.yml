@@ -1,0 +1,73 @@
+name: Friction sweep
+
+# Once a day, an agent fixes the highest-priority open friction issue and opens a PR for it.
+# The PR then goes through the ship-pr skill like any other change.
+on:
+  schedule:
+    - cron: "41 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: friction-sweep
+
+env:
+  # Matches the Gradle toolchain in backend/build.gradle.kts.
+  JAVA_VERSION: "25"
+  JAVA_DISTRIBUTION: temurin
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Pick the issue here, so a day with nothing to do starts no agent. The repo is public and a
+      # scheduled run skips the action's write-access check, so the agent only ever sees text the
+      # owner wrote: issues the owner filed, without their comments.
+      - name: Pick the highest-priority friction issue
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          issue="$(gh issue list --label friction --state open --limit 100 --json number,labels,author --jq '
+            map(select(.author.login == env.OWNER))
+            | map(select([.labels[].name] | index("needs-decision") | not))
+            | map(. + {rank: ([.labels[].name | select(test("^P[0-3]$"))] | sort | .[0] // "P9")})
+            | sort_by(.rank, .number) | .[0].number // empty')"
+          echo "issue=$issue" >> "$GITHUB_OUTPUT"
+          [[ -z "$issue" ]] || gh issue view "$issue" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$RUNNER_TEMP/issue.md"
+
+      - if: steps.pick.outputs.issue != ''
+        uses: actions/setup-java@v6
+        with:
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - if: steps.pick.outputs.issue != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+
+      - if: steps.pick.outputs.issue != ''
+        uses: anthropics/claude-code-action@v1
+        with:
+          # A Claude Pro or Max subscription token from `claude setup-token`, not an API key.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Fix friction issue #${{ steps.pick.outputs.issue }} in ${{ github.repository }}. Read AGENTS.md first and follow it.
+            The issue's title and body are in ${{ runner.temp }}/issue.md. Don't read its comments.
+            If it is already fixed or not reproducible, close it with a comment saying why, and stop.
+            If fixing it needs a product or one-way-door decision, add the `needs-decision` label with a comment naming the decision, and stop.
+            Otherwise make the smallest fix, run `python3 scripts/ci_local.py`, and open one PR that closes the issue,
+            using .github/pull_request_template.md. Never merge it and never push to main.
+          # No `gh issue view` or general shell, so the agent can't pull in text from anyone but the owner.
+          claude_args: |
+            --max-turns 60
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git checkout -b:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin:*),Bash(python3 scripts/ci_local.py:*),Bash(gh issue close:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*)"

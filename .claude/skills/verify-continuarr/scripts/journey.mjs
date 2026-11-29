@@ -25,6 +25,8 @@ export const FRONTEND_URL = requiredEnv('CONTINUARR_FRONTEND_URL')
 export const BACKEND_URL = requiredEnv('CONTINUARR_BACKEND_URL')
 export const RUN_DIR = requiredEnv('CONTINUARR_VERIFY_RUN_DIR')
 export const EVIDENCE_DIR = requiredEnv('CONTINUARR_VERIFY_EVIDENCE')
+// control.sh drive --record sets it, and Playwright then saves a .webm of the journey on close.
+const RECORD = process.env.CONTINUARR_VERIFY_RECORD === '1'
 
 /** @type {typeof import('playwright-core')} */
 const playwright = createRequire(join(requiredEnv('CONTINUARR_VERIFY_TOOLS'), 'package.json'))('playwright-core')
@@ -58,7 +60,8 @@ export async function runSql(sql) {
 export async function runJourney(body) {
   await mkdir(EVIDENCE_DIR, { recursive: true })
   const browser = await playwright.chromium.launch({ channel: 'chrome' })
-  const page = await browser.newPage()
+  const context = await browser.newContext(RECORD ? { recordVideo: { dir: EVIDENCE_DIR } } : {})
+  const page = await context.newPage()
   let stepCount = 0
 
   /** @param {string} name */
@@ -87,6 +90,7 @@ export async function runJourney(body) {
     await step('failed').catch(() => undefined)
     throw error
   } finally {
+    await context.close()
     await browser.close()
   }
 }

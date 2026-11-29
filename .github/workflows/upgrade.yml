@@ -1,0 +1,52 @@
+name: Upgrade
+
+on:
+  pull_request:
+    paths:
+      - backend/src/main/resources/db/**
+      - backend/build.gradle.kts
+      - scripts/upgrade_check.sh
+      - .github/workflows/upgrade.yml
+  schedule:
+    # Weekly, so the backup and restore path keeps working between changelog PRs.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Matches the Gradle toolchain in backend/build.gradle.kts.
+  JAVA_VERSION: "25"
+  JAVA_DISTRIBUTION: temurin
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      # The check checks out the base branch beside this one.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # A scheduled run has no base branch, so it upgrades main onto a restored copy of itself.
+      - name: Upgrade a restored database
+        run: scripts/upgrade_check.sh "origin/${{ github.base_ref || 'main' }}"
+
+      - name: Upload app logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: upgrade-check-logs
+          path: build/upgrade-check-*.log
