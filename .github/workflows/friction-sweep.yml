@@ -53,7 +53,8 @@ jobs:
       - if: steps.pick.outputs.issue != ''
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # A Claude Pro or Max subscription token from `claude setup-token`, not an API key.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             Fix friction issue #${{ steps.pick.outputs.issue }} in ${{ github.repository }}. Read AGENTS.md first and follow it.
             Read the issue with `gh issue view ${{ steps.pick.outputs.issue }} --comments`.
