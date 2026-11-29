@@ -27,4 +27,4 @@ docker compose up -d app
 2. Get the new version, then rebuild and restart: `docker compose up -d --build`.
 3. Check that `docker compose ps` shows the app as healthy, and sign in.
 
-An upgrade can change the database, and those changes don't undo themselves. To roll back, check out the version you ran before, restore the backup you took in step 1, and run `docker compose up -d --build`. Starting the older version on the upgraded database without the restore can fail.
+An upgrade can change the database, and those changes don't undo themselves. To roll back, check out the version you ran before, build it with `docker compose build app`, then restore the backup you took in step 1 as above. Build before you restore. Otherwise the restore starts the newer version again, and it upgrades the restored database a second time.

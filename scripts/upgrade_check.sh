@@ -6,6 +6,8 @@
 #
 # Usage: scripts/upgrade_check.sh [BASE_REF]   (default: origin/main)
 set -euo pipefail
+# Job control puts each backend run in its own process group, so cleanup stops only what this script started.
+set -m
 
 BASE_REF="${1:-origin/main}"
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -20,6 +22,7 @@ DB_PASSWORD=upgrade-check
 APP_PORT=18080
 APP_URL="http://localhost:$APP_PORT"
 START_TIMEOUT_SECONDS=600
+STOP_TIMEOUT_SECONDS=30
 POSTGRES_READY_TIMEOUT_SECONDS=60
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=upgrade-check-password
@@ -50,21 +53,29 @@ start_postgres() {
 	db_port="$(docker port "$container" 5432/tcp | head -n 1 | awk -F: '{ print $NF }')"
 }
 
+port_owner() { lsof -nP -tiTCP:"$APP_PORT" -sTCP:LISTEN 2>/dev/null | head -n 1 || true; }
+
+# Stops the process group start_app launched, then force-kills it if it outlives the timeout.
 stop_app() {
-	local pid
-	pid="$(lsof -nP -tiTCP:"$APP_PORT" -sTCP:LISTEN 2>/dev/null | head -n 1 || true)"
-	[[ -z "$pid" ]] || kill "$pid"
+	kill -TERM -- "-$gradle_pid" 2>/dev/null || true
+	local deadline=$((SECONDS + STOP_TIMEOUT_SECONDS))
+	while kill -0 -- "-$gradle_pid" 2>/dev/null && ((SECONDS < deadline)); do sleep 1; done
+	kill -KILL -- "-$gradle_pid" 2>/dev/null || true
 	wait "$gradle_pid" 2>/dev/null || true
+	gradle_pid=
 }
 
 # Starts the backend in $1 against database $2, and waits until health is UP or the app exits.
 start_app() {
 	local dir="$1" db="$2" log="$work/$3.log"
+	# A listener we didn't start would answer the health probe and get killed by cleanup.
+	[[ -z "$(port_owner)" ]] || die "port $APP_PORT is in use by pid $(port_owner); stop it and rerun"
 	echo "Starting $3 on database $db (log: $log)"
+	# --no-daemon keeps the app JVM in this process group instead of under a shared Gradle daemon.
 	(cd "$dir/backend" &&
 		SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:$db_port/$db" \
 			SPRING_DATASOURCE_USERNAME="$DB_USER" SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" SERVER_PORT="$APP_PORT" \
-			./gradlew bootRun --console=plain >"$log" 2>&1) &
+			./gradlew bootRun --no-daemon --console=plain >"$log" 2>&1) &
 	gradle_pid=$!
 	local deadline=$((SECONDS + START_TIMEOUT_SECONDS))
 	until curl -sf "$APP_URL/actuator/health" 2>/dev/null | grep -q '"status":"UP"'; do

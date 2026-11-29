@@ -37,6 +37,9 @@ is_ours() {
 	is_alive "$pid" && [[ "$(started_at "$pid")" == "$(read_state "$1.started")" ]]
 }
 
+# True when the process recorded as $1 is still the one this run started and it listens on port $2.
+owns_port() { [[ "$(port_owner "$2")" == "$(read_state "$1.pid")" ]] && is_ours "$1"; }
+
 wait_for() {
 	local timeout="$1" pid="$2" what="$3"
 	shift 3
@@ -122,7 +125,6 @@ doctor() {
 	check() {
 		if "${@:2}" >/dev/null 2>&1; then echo "ok    $1"; else echo "FAIL  $1"; failures=$((failures + 1)); fi
 	}
-	owns_port() { [[ "$(port_owner "$2")" == "$(read_state "$1.pid")" ]] && is_ours "$1"; }
 	same_checkout() { [[ "$(read_state repo-root)" == "$REPO_ROOT" ]]; }
 	same_revision() { [[ "$(read_state revision)" == "$(git -C "$REPO_ROOT" rev-parse HEAD)" ]]; }
 
@@ -225,6 +227,7 @@ health() {
 	expected="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$2^{commit}")" || die "$2 is not a commit in this checkout"
 	launched="$(read_state revision)"
 	[[ -n "$launched" ]] || die "no instance recorded; run launch"
+	owns_port backend-app "$BACKEND_PORT" || die "the backend on port $BACKEND_PORT is not the one this run launched; run doctor"
 	backend_ready || die "backend health is not UP"
 	[[ "$launched" == "$expected" ]] || die "the running backend was launched at $launched, not $expected"
 	echo "ok    backend UP at $launched"
