@@ -9,16 +9,20 @@ export type ServerKind = (typeof SERVER_KINDS)[number]
 export const SERVER_NAMES: Record<ServerKind, string> = { jellyfin: 'Jellyfin', plex: 'Plex' }
 
 // Each card's load-failed banner has its own Retry, so it appears at once instead of after several silent tries.
+// They fetch even when the browser says it's offline, which it often gets wrong on a LAN (see queryClient.ts).
+// Reload locks the Jellyfin fields until its refetch settles, and a paused refetch would never settle.
 export const jellyfinConnectionQuery = queryOptions({
   queryKey: ['jellyfin-connection'],
   queryFn: fetchJellyfinConnection,
   retry: false,
+  networkMode: 'always',
 })
 
 export const plexConnectionQuery = queryOptions({
   queryKey: ['plex-connection'],
   queryFn: fetchPlexConnection,
   retry: false,
+  networkMode: 'always',
 })
 
 export const isJellyfinConfigured = (saved: JellyfinConnection): boolean =>

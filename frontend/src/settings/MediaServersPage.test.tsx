@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -13,6 +13,7 @@ import {
 import { MEDIA_SERVERS_PATH, MediaServersPage } from './MediaServersPage.tsx'
 
 const JELLYFIN_URL = 'http://jellyfin.home.lan:8096'
+const API_KEY = '0123456789abcdef0123456789abcdef'
 const EDITED_URL = 'https://jf.example.net'
 const PLEX_URL = 'http://plex.home.lan:32400'
 const HTTP_NO_CONTENT = 204
@@ -71,6 +72,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  onlineManager.setOnline(true)
   cleanup()
   fetchMock.mockReset()
   document.cookie = `${CSRF_COOKIE_NAME}=; path=/; max-age=0`
@@ -209,6 +211,8 @@ it('locks the fields while a confirmed Reload loads, so it drops only the edits 
   stubBackend(JELLYFIN_STORED, PLEX_LINKED)
   openPage()
   fireEvent.change(await screen.findByLabelText('Server URL'), { target: { value: EDITED_URL } })
+  // A URL and a key make a save that would go through, so only the lock can stop it.
+  fireEvent.change(screen.getByLabelText('API key'), { target: { value: API_KEY } })
   let answerReload: (response: Response) => void = notYetSet
   fetchMock.mockImplementationOnce(
     () =>
@@ -221,8 +225,23 @@ it('locks the fields while a confirmed Reload loads, so it drops only the edits 
   fireEvent.click(button('Discard changes'))
 
   expect(screen.getByLabelText<HTMLInputElement>('Server URL').readOnly).toBe(true)
-  expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-disabled')).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
   answerReload(Response.json(JELLYFIN_STORED))
+  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Server URL').readOnly).toBe(false))
+  expect(screen.getByLabelText<HTMLInputElement>('Server URL').value).toBe(JELLYFIN_URL)
+})
+
+it('unlocks the fields after a confirmed Reload even when the browser reports offline', async () => {
+  stubBackend(JELLYFIN_STORED, PLEX_LINKED)
+  openPage()
+  fireEvent.change(await screen.findByLabelText('Server URL'), { target: { value: EDITED_URL } })
+  // On a LAN the browser's offline guess is unreliable, so a reload must not wait for it.
+  onlineManager.setOnline(false)
+
+  fireEvent.click(button(RELOAD))
+  fireEvent.click(button('Discard changes'))
+
   await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Server URL').readOnly).toBe(false))
   expect(screen.getByLabelText<HTMLInputElement>('Server URL').value).toBe(JELLYFIN_URL)
 })
