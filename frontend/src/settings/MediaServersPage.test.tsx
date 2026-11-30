@@ -46,6 +46,7 @@ const reads = (path: string) =>
   fetchMock.mock.calls.filter(([called, init]) => called === path && init?.method === 'GET').length
 const heading = (name: string) => screen.queryByRole('heading', { level: 2, name })
 const button = (name: string) => screen.getByRole('button', { name })
+const RELOAD = 'Reload server settings'
 
 function openPage() {
   const rootRoute = createRootRoute()
@@ -142,7 +143,7 @@ it('reloads without asking when nothing is unsaved', async () => {
   openPage()
   await screen.findByRole('heading', { level: 2, name: 'Plex' })
 
-  fireEvent.click(button('Reload'))
+  fireEvent.click(button(RELOAD))
 
   await waitFor(() => expect(reads(PLEX_CONNECTION_PATH)).toBe(LOAD_AND_RELOAD))
   expect(reads(JELLYFIN_CONNECTION_PATH)).toBe(LOAD_AND_RELOAD)
@@ -155,13 +156,27 @@ it('asks before Reload discards unsaved edits, and Cancel keeps them', async () 
   const url = await screen.findByLabelText<HTMLInputElement>('Server URL')
   fireEvent.change(url, { target: { value: EDITED_URL } })
 
-  fireEvent.click(button('Reload'))
+  fireEvent.click(button(RELOAD))
   expect(screen.getByText('Discard unsaved changes to Jellyfin?')).toBeDefined()
   fireEvent.click(button('Cancel'))
 
   expect(screen.getByLabelText<HTMLInputElement>('Server URL').value).toBe(EDITED_URL)
-  expect(document.activeElement).toBe(button('Reload'))
+  expect(document.activeElement).toBe(button(RELOAD))
   expect(reads(JELLYFIN_CONNECTION_PATH)).toBe(FIRST_LOAD)
+})
+
+it('swaps the toolbar actions for the discard question, and Cancel brings them back', async () => {
+  stubBackend(JELLYFIN_STORED, PLEX_NONE)
+  openPage()
+  fireEvent.change(await screen.findByLabelText('Server URL'), { target: { value: EDITED_URL } })
+
+  fireEvent.click(button(RELOAD))
+  expect(screen.queryByRole('button', { name: RELOAD })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Add server' })).toBeNull()
+  fireEvent.click(button('Cancel'))
+
+  expect(button(RELOAD)).toBeDefined()
+  expect(button('Add server')).toBeDefined()
 })
 
 it('puts the saved values back when the admin discards their edits', async () => {
@@ -169,7 +184,7 @@ it('puts the saved values back when the admin discards their edits', async () =>
   openPage()
   fireEvent.change(await screen.findByLabelText('Server URL'), { target: { value: EDITED_URL } })
 
-  fireEvent.click(button('Reload'))
+  fireEvent.click(button(RELOAD))
   fireEvent.click(button('Discard changes'))
 
   await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Server URL').value).toBe(JELLYFIN_URL))
@@ -183,7 +198,7 @@ it('keeps edits and says so when Reload fails', async () => {
   fireEvent.change(await screen.findByLabelText('Server URL'), { target: { value: EDITED_URL } })
   stubBackend(JELLYFIN_STORED, 'fails')
 
-  fireEvent.click(button('Reload'))
+  fireEvent.click(button(RELOAD))
   fireEvent.click(button('Discard changes'))
 
   expect(await screen.findByText("Couldn't reload settings.")).toBeDefined()
@@ -195,7 +210,7 @@ it('asks about edits typed while Reload was loading instead of dropping them', a
   openPage()
   const url = await screen.findByLabelText<HTMLInputElement>('Server URL')
 
-  fireEvent.click(button('Reload'))
+  fireEvent.click(button(RELOAD))
   fireEvent.change(url, { target: { value: EDITED_URL } })
 
   expect(await screen.findByText('Discard unsaved changes to Jellyfin?')).toBeDefined()

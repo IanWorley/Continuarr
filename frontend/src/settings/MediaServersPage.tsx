@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
-import { Banner, SECONDARY_BUTTON_CLASSES, UNAVAILABLE_BUTTON_CLASSES } from '../auth/formParts.tsx'
+import { Banner, DANGER_BUTTON_CLASSES, SECONDARY_BUTTON_CLASSES } from '../auth/formParts.tsx'
 import { Icon } from '../shell/Icon.tsx'
+import { LaterTag } from '../shell/LaterTag.tsx'
+import { SMALL_TEXT } from './cardParts.tsx'
 import { focusOnMount } from './focus.ts'
 import { JellyfinCard } from './JellyfinCard.tsx'
 import { PlexCard } from './PlexCard.tsx'
@@ -20,6 +22,11 @@ import {
 export const MEDIA_SERVERS_PATH = '/settings/media-servers'
 
 const SERVER_LIST = new Intl.ListFormat('en', { type: 'conjunction' })
+// v9's borderless toolbar control. On phones it shows only its icon, at touch size.
+const TOOLBAR_BUTTON_CLASSES =
+  'inline-flex h-touch min-w-touch items-center justify-center gap-1.5 rounded-md px-3 text-help font-medium ' +
+  'text-ink-400 not-aria-disabled:hover:bg-ink-800 not-aria-disabled:hover:text-ink-100 focus-visible:outline-2 ' +
+  'focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-wait tablet:h-control'
 
 /**
  * Whether a server has a saved connection, or undefined until its settings load. A load that ever failed counts as
@@ -39,7 +46,8 @@ export function MediaServersPage() {
   const [reloadFailed, setReloadFailed] = useState(false)
   const cards = useRef<Partial<Record<ServerKind, CardHandle | null>>>({})
   const focusOnAdd = useRef<ServerKind>(undefined)
-  const reloadButton = useRef<HTMLButtonElement>(null)
+  // Reload is hidden while the toolbar asks, so it takes focus back once it renders again.
+  const refocusReload = useRef(false)
 
   const configured: Configured = {
     jellyfin: jellyfin.data ? isJellyfinConfigured(jellyfin.data) : jellyfin.errorUpdateCount > 0 || undefined,
@@ -60,8 +68,8 @@ export function MediaServersPage() {
 
   /** Refetches, then remounts the cards, which drops the edits in `discard`. Other edits are never dropped. */
   async function reload(discard: readonly ServerKind[]) {
-    // Discard changes is about to disappear, so focus goes back to the button that asked.
-    reloadButton.current?.focus()
+    // Discard changes or the failed reload's Try again is about to disappear, so focus goes back to Reload.
+    refocusReload.current = true
     setDiscarding(undefined)
     setReloadFailed(false)
     setReloading(true)
@@ -82,7 +90,7 @@ export function MediaServersPage() {
   }
 
   function cancelReload() {
-    reloadButton.current?.focus()
+    refocusReload.current = true
     setDiscarding(undefined)
   }
 
@@ -108,29 +116,39 @@ export function MediaServersPage() {
             Media servers
           </Link>
         </nav>
-        <div className="ml-auto flex gap-2 py-1.5">
-          <AddServer kinds={addable} onAdd={add} />
-          <button
-            ref={reloadButton}
-            type="button"
-            aria-disabled={reloading}
-            onClick={askToReload}
-            className={`${SECONDARY_BUTTON_CLASSES} ${UNAVAILABLE_BUTTON_CLASSES}`}
-          >
-            <Icon name="refresh" className={`size-3.75 ${reloading ? 'motion-safe:animate-spin' : ''}`} />
-            Reload
-          </button>
-        </div>
+        {discarding ? (
+          <ReloadConfirm servers={discarding} onCancel={cancelReload} onDiscard={() => void reload(discarding)} />
+        ) : (
+          <div className="ml-auto flex gap-2 py-1.5">
+            <AddServer kinds={addable} onAdd={add} />
+            <button
+              ref={(button) => {
+                if (button && refocusReload.current) {
+                  refocusReload.current = false
+                  button.focus()
+                }
+              }}
+              type="button"
+              aria-label="Reload server settings"
+              aria-disabled={reloading}
+              onClick={askToReload}
+              className={TOOLBAR_BUTTON_CLASSES}
+            >
+              <Icon name="refresh" className={`size-4 ${reloading ? 'motion-safe:animate-spin' : ''}`} />
+              <span className="max-tablet:hidden">Reload</span>
+            </button>
+          </div>
+        )}
       </div>
       <div className="max-w-page px-3 pt-3.5 pb-8 tablet:px-5 tablet:pt-4.5 tablet:pb-10">
         <h1 className="text-2xl font-semibold">Media servers</h1>
         <p className="mt-0.5 text-ink-400">
           The servers Continuarr reads watch history from. Each card saves on its own.
         </p>
+        <p className={`mt-2 text-ink-400 ${SMALL_TEXT}`}>
+          <LaterTag label="Coming later" /> boxes hold parts with no endpoint yet. They show where that data will go.
+        </p>
         <div aria-live="polite">
-          {discarding && (
-            <ReloadConfirm servers={discarding} onCancel={cancelReload} onDiscard={() => void reload(discarding)} />
-          )}
           {reloadFailed && (
             <div role="alert" className="mt-4">
               <Banner
@@ -195,27 +213,24 @@ interface ReloadConfirmProps {
   onDiscard: () => void
 }
 
+/** Takes the place of the toolbar's actions while it asks, and a full-width row of its own on phones. */
 function ReloadConfirm({ servers, onCancel, onDiscard }: ReloadConfirmProps) {
-  const question = `Discard unsaved changes to ${SERVER_LIST.format(servers.map((kind) => SERVER_NAMES[kind]))}?`
+  const questionId = useId()
   return (
-    <div className="mt-4">
-      <Banner
-        tone="warn"
-        title={question}
-        action={
-          <div className="flex gap-2">
-            <button type="button" ref={focusOnMount} onClick={onCancel} className={SECONDARY_BUTTON_CLASSES}>
-              Cancel
-            </button>
-            <button type="button" onClick={onDiscard} className={SECONDARY_BUTTON_CLASSES}>
-              Discard changes
-            </button>
-          </div>
-        }
-      >
-        Reload shows what's saved and drops what you typed.
-      </Banner>
-    </div>
+    <fieldset
+      aria-labelledby={questionId}
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 max-tablet:basis-full max-tablet:border-t max-tablet:border-ink-700 max-tablet:pt-2 max-tablet:pb-2.5 tablet:ml-auto tablet:py-1.5"
+    >
+      <span id={questionId} className="font-semibold max-tablet:basis-full">
+        Discard unsaved changes to {SERVER_LIST.format(servers.map((kind) => SERVER_NAMES[kind]))}?
+      </span>
+      <button type="button" ref={focusOnMount} onClick={onCancel} className={`max-tablet:flex-1 ${SECONDARY_BUTTON_CLASSES}`}>
+        Cancel
+      </button>
+      <button type="button" onClick={onDiscard} className={`max-tablet:flex-1 ${DANGER_BUTTON_CLASSES}`}>
+        Discard changes
+      </button>
+    </fieldset>
   )
 }
 
