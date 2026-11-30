@@ -1,11 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { API_TIMEOUT_MS, apiFetch, CSRF_COOKIE_NAME, CSRF_HEADER_NAME, CSRF_PATH, login, LOGIN_PATH } from './client.ts'
+import {
+  API_TIMEOUT_MS,
+  apiFetch,
+  AUTH_PATH,
+  CSRF_COOKIE_NAME,
+  CSRF_HEADER_NAME,
+  CSRF_PATH,
+  fetchSession,
+  login,
+  LOGIN_PATH,
+} from './client.ts'
 
 const TOKEN = 'token-before-login'
 const ROTATED_TOKEN = 'token-after-login'
 const STATE_CHANGING_PATH = '/api/things'
 const NO_CONTENT = 204
+const UNAUTHORIZED = 401
 
 // apiFetch only ever passes fetch a path string.
 const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>()
@@ -109,5 +120,14 @@ describe('apiFetch', () => {
     await vi.advanceTimersByTimeAsync(1)
 
     expect(failed).toHaveBeenCalledOnce()
+  })
+})
+
+describe('typed fetchers', () => {
+  it('reject with the status at once, even when the error body never finishes', async () => {
+    const neverEnds = new ReadableStream<Uint8Array>()
+    fetchMock.mockResolvedValue(new Response(neverEnds, { status: UNAUTHORIZED }))
+
+    await expect(fetchSession()).rejects.toThrow(`GET ${AUTH_PATH} returned ${UNAUTHORIZED}`)
   })
 })
