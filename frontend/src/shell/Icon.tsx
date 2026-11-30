@@ -46,6 +46,11 @@ const ICONS = {
     </>
   ),
   check: <path d="m5 12 5 5 9-10" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M6 12h12" />,
+  chevron: <path d="m9 6 6 6-6 6" />,
+  plug: <path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5" />,
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
   alert: (
     <>
       <circle cx="12" cy="12" r="9" />
