@@ -8,7 +8,6 @@ const PLEX_PATH = '/api/v1/plex/connection'
 const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }
 const TOUCH_TARGET = 44
-// The toolbar's side padding on phones, which the full-width discard question sits inside.
 const PHONE_TOOLBAR_INSET = 8
 const TYPED_URL = 'http://jellyfin.verify.local:8096'
 const NOTHING_SAVED = { url: null, source: null, tokenState: 'NONE' }

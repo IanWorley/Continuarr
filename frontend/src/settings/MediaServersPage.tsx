@@ -22,7 +22,6 @@ import {
 export const MEDIA_SERVERS_PATH = '/settings/media-servers'
 
 const SERVER_LIST = new Intl.ListFormat('en', { type: 'conjunction' })
-// v9's borderless toolbar control. On phones it shows only its icon, at touch size.
 const TOOLBAR_BUTTON_CLASSES =
   'inline-flex h-touch min-w-touch items-center justify-center gap-1.5 rounded-md px-3 text-help font-medium ' +
   'text-ink-400 not-aria-disabled:hover:bg-ink-800 not-aria-disabled:hover:text-ink-100 focus-visible:outline-2 ' +
@@ -213,7 +212,6 @@ interface ReloadConfirmProps {
   onDiscard: () => void
 }
 
-/** Takes the place of the toolbar's actions while it asks, and a full-width row of its own on phones. */
 function ReloadConfirm({ servers, onCancel, onDiscard }: ReloadConfirmProps) {
   const questionId = useId()
   return (

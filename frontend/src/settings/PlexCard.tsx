@@ -65,7 +65,6 @@ interface LinkView {
   meta: string
   banner?: { title: string; body: string }
   account: { icon: IconName; text: string; tone: string }
-  /** The plex.tv button. It is the card's one amber button until the link works, then Save is. */
   link: { label: string; primary: boolean }
   canUnlink: boolean
 }
@@ -96,7 +95,6 @@ const LINK_VIEWS: Record<LinkState, LinkView> = {
   },
 }
 
-/** The host and port the saved URL reaches, or the whole URL if it doesn't parse. */
 function hostOf(url: string): string {
   return URL.canParse(url) ? new URL(url).host : url
 }

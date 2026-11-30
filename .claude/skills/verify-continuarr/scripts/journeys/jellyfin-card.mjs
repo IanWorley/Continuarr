@@ -12,7 +12,6 @@ const DESKTOP_CONTROL_HEIGHT = 36
 const TOUCH_TARGET = 44
 const LABEL_COLUMN_WIDTH = 128
 const LABEL_GAP = 12
-// The gap between Test connection and Save in the card footer.
 const FOOTER_GAP = 8
 const HTTP_INTERNAL_SERVER_ERROR = 500
 const JELLYFIN_URL = 'http://jellyfin.verify.local:8096'

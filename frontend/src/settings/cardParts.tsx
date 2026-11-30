@@ -5,9 +5,6 @@ import { LaterTag } from '../shell/LaterTag.tsx'
 import { LATER_SAMPLES, SYNC_INTERVALS, type LibrarySample, type ServerSample } from './laterSamples.ts'
 import { SERVER_NAMES, type ServerKind } from './servers.ts'
 
-// Pieces every media server card shares: the head, the saved-state pill, the section title, labelled field
-// rows, the footer with Save, and the Coming later zone of sample data under it.
-
 export type PillTone = 'ok' | 'off' | 'warn'
 
 const PILL_TONES: Record<PillTone, string> = {
@@ -130,11 +127,9 @@ const SWITCH_TRACKS = {
   on: 'border-ink-500 bg-ink-500 after:right-px after:bg-ink-100',
   off: 'border-ink-400 bg-ink-800 after:left-px after:bg-ink-400',
 }
-// Desktop cells only. On phones each row is a two-line flex box with its own padding.
 const LIBRARY_HEAD = 'text-left text-xs font-semibold text-ink-400 tablet:text-pill'
 const LIBRARY_CELL =
   'whitespace-nowrap tablet:border-b tablet:border-ink-800 tablet:px-2 tablet:py-1.5 tablet:first:pl-3.5 tablet:last:pr-3.5'
-// Items, sync, and last scan share the second line of a phone row.
 const LIBRARY_DETAIL = 'max-tablet:order-2 max-tablet:mt-0.5 max-tablet:text-xs'
 
 interface LaterZoneProps {
@@ -168,7 +163,6 @@ export function LaterZone({ kind, configured, url = null }: LaterZoneProps) {
             Sync
           </span>
           <div className="flex min-h-touch flex-wrap items-center gap-2 tablet:min-h-control">
-            {/* No tabindex, so the preview switch never takes a tab stop. */}
             <span
               role="switch"
               aria-checked={sample.syncOn}
