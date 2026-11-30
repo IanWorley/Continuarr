@@ -120,12 +120,9 @@ export function saveJellyfinConnection(request: JellyfinConnectionRequest): Prom
 
 /** The saved Plex URL, how it was linked, and whether a token is saved. Never the token itself. */
 export async function fetchPlexConnection(): Promise<PlexConnection> {
-  const response = await apiFetch(PLEX_CONNECTION_PATH)
-  if (!response.ok) {
-    throw new Error(`GET ${PLEX_CONNECTION_PATH} returned ${response.status}`)
-  }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated types and OpenApiSpecTest pin the shape.
-  return (await response.json()) as PlexConnection
+  const { data, response } = await api.GET(PLEX_CONNECTION_PATH)
+  if (data === undefined) throw new Error(`GET ${PLEX_CONNECTION_PATH} returned ${response.status}`)
+  return data
 }
 
 /** Forgets the saved Plex URL and token; answers 204 even when nothing was saved. */
