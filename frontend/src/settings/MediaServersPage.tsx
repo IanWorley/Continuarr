@@ -65,8 +65,8 @@ export function MediaServersPage() {
     keep(kind)
   }
 
-  /** Refetches, then remounts the cards, which drops the edits in `discard`. Other edits are never dropped. */
-  async function reload(discard: readonly ServerKind[]) {
+  /** Refetches, then remounts the cards. Fields are read-only meanwhile, so it drops only edits the admin confirmed. */
+  async function reload() {
     // Discard changes or the failed reload's Try again is about to disappear, so focus goes back to Reload.
     refocusReload.current = true
     setDiscarding(undefined)
@@ -77,12 +77,6 @@ export function MediaServersPage() {
     // The cards keep showing what loaded before, with every edit, so nothing is lost to a failed reload.
     if (results.some((result) => result.isError)) {
       setReloadFailed(true)
-      return
-    }
-    // The fields stay editable while the request runs, so ask about anything typed since Reload was pressed.
-    const typedMeanwhile = SERVER_KINDS.filter((kind) => cards.current[kind]?.unsaved && !discard.includes(kind))
-    if (typedMeanwhile.length > 0) {
-      setDiscarding(typedMeanwhile)
       return
     }
     setGeneration((current) => current + 1)
@@ -99,7 +93,7 @@ export function MediaServersPage() {
     if (unsaved.length > 0) {
       setDiscarding(unsaved)
     } else {
-      void reload([])
+      void reload()
     }
   }
 
@@ -116,7 +110,7 @@ export function MediaServersPage() {
           </Link>
         </nav>
         {discarding ? (
-          <ReloadConfirm servers={discarding} onCancel={cancelReload} onDiscard={() => void reload(discarding)} />
+          <ReloadConfirm servers={discarding} onCancel={cancelReload} onDiscard={() => void reload()} />
         ) : (
           <div className="ml-auto flex gap-2 py-1.5">
             <AddServer kinds={addable} onAdd={add} />
@@ -182,6 +176,7 @@ export function MediaServersPage() {
                   ref={(handle) => {
                     cards.current.jellyfin = handle
                   }}
+                  reloading={reloading}
                 />
               ) : (
                 <PlexCard onUnlinked={() => keep('plex')} />

@@ -72,7 +72,7 @@ function invalidNote(count: number): string {
 }
 
 /** The card's frame. `ref` reports unsaved edits, so the page can ask before Reload discards them. */
-export function JellyfinCard({ ref }: { ref?: Ref<CardHandle> }) {
+export function JellyfinCard({ ref, reloading = false }: { ref?: Ref<CardHandle>; reloading?: boolean }) {
   const titleId = useId()
   // The page loads this, so a card that mounts or remounts reads that result instead of fetching or retrying again.
   const query = useQuery({ ...jellyfinConnectionQuery, refetchOnMount: false, retryOnMount: false })
@@ -80,7 +80,7 @@ export function JellyfinCard({ ref }: { ref?: Ref<CardHandle> }) {
   return (
     <section aria-labelledby={titleId} className="min-w-0 rounded-lg border border-ink-700 bg-ink-900">
       {query.data ? (
-        <JellyfinForm ref={ref} titleId={titleId} saved={query.data} />
+        <JellyfinForm ref={ref} titleId={titleId} saved={query.data} reloading={reloading} />
       ) : query.isError ? (
         <LoadFailed titleId={titleId} retry={() => void query.refetch()} retrying={query.isFetching} />
       ) : (
@@ -140,9 +140,11 @@ interface JellyfinFormProps {
   ref: Ref<CardHandle> | undefined
   titleId: string
   saved: JellyfinConnection
+  /** The page is loading settings again and will remount this form, so an edit now would be lost. */
+  reloading: boolean
 }
 
-function JellyfinForm({ ref, titleId, saved }: JellyfinFormProps) {
+function JellyfinForm({ ref, titleId, saved, reloading }: JellyfinFormProps) {
   const queryClient = useQueryClient()
   const formId = useId()
   const ids = { url: useId(), apiKey: useId(), keyState: useId(), urlHelp: useId(), keyHelp: useId() }
@@ -182,7 +184,7 @@ function JellyfinForm({ ref, titleId, saved }: JellyfinFormProps) {
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving) return
+    if (saving || reloading) return
     const sent: Draft = { url: draft.url.trim(), apiKey: draft.apiKey.trim() }
     if (!dirty) {
       setErrors({})
@@ -294,7 +296,7 @@ function JellyfinForm({ ref, titleId, saved }: JellyfinFormProps) {
               spellCheck={false}
               placeholder={URL_PLACEHOLDER}
               value={draft.url}
-              readOnly={saving}
+              readOnly={saving || reloading}
               aria-invalid={errors.url ? true : undefined}
               aria-describedby={[errors.url && `${ids.url}-error`, ids.urlHelp].filter(Boolean).join(' ')}
               onChange={(event) => edit('url', event.target.value)}
@@ -327,7 +329,7 @@ function JellyfinForm({ ref, titleId, saved }: JellyfinFormProps) {
               spellCheck={false}
               placeholder={saved.apiKeyState === 'NONE' ? 'Paste the API key' : 'Paste the API key to save'}
               value={draft.apiKey}
-              readOnly={saving}
+              readOnly={saving || reloading}
               aria-invalid={errors.apiKey ? true : undefined}
               aria-describedby={[errors.apiKey && `${ids.apiKey}-error`, ids.keyState, ids.keyHelp]
                 .filter(Boolean)
@@ -357,7 +359,7 @@ function JellyfinForm({ ref, titleId, saved }: JellyfinFormProps) {
           save={
             <button
               type="submit"
-              aria-disabled={saving}
+              aria-disabled={saving || reloading}
               className={`flex-1 ${PRIMARY_BUTTON_CLASSES} ${saving ? BUSY_BUTTON_CLASSES : UNAVAILABLE_BUTTON_CLASSES}`}
             >
               {saving ? <Spinner /> : <Icon name="save" className="size-3.75" />}

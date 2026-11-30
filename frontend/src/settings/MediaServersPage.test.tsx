@@ -205,16 +205,26 @@ it('keeps edits and says so when Reload fails', async () => {
   expect(screen.getByLabelText<HTMLInputElement>('Server URL').value).toBe(EDITED_URL)
 })
 
-it('asks about edits typed while Reload was loading instead of dropping them', async () => {
+it('locks the fields while a confirmed Reload loads, so it drops only the edits the admin agreed to lose', async () => {
   stubBackend(JELLYFIN_STORED, PLEX_LINKED)
   openPage()
-  const url = await screen.findByLabelText<HTMLInputElement>('Server URL')
+  fireEvent.change(await screen.findByLabelText('Server URL'), { target: { value: EDITED_URL } })
+  let answerReload: (response: Response) => void = notYetSet
+  fetchMock.mockImplementationOnce(
+    () =>
+      new Promise((settle) => {
+        answerReload = settle
+      }),
+  )
 
   fireEvent.click(button(RELOAD))
-  fireEvent.change(url, { target: { value: EDITED_URL } })
+  fireEvent.click(button('Discard changes'))
 
-  expect(await screen.findByText('Discard unsaved changes to Jellyfin?')).toBeDefined()
-  expect(screen.getByLabelText<HTMLInputElement>('Server URL').value).toBe(EDITED_URL)
+  expect(screen.getByLabelText<HTMLInputElement>('Server URL').readOnly).toBe(true)
+  expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-disabled')).toBe('true')
+  answerReload(Response.json(JELLYFIN_STORED))
+  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Server URL').readOnly).toBe(false))
+  expect(screen.getByLabelText<HTMLInputElement>('Server URL').value).toBe(JELLYFIN_URL)
 })
 
 it('keeps the Plex card after Unlink, showing it as not linked', async () => {
