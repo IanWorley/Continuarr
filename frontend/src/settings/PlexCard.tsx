@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { unlinkPlex, type PlexConnection } from '../api/client.ts'
 import {
   Banner,
@@ -44,13 +44,7 @@ const SEEDED_META = (
     TOKEN
   </>
 )
-// A seeded connection never went through plex.tv, so v9's expired-sign-in banner would point the admin the wrong way.
-const SEEDED_EXPIRED_BANNER = {
-  title: 'The Plex token from CONTINUARR_PLEX_TOKEN is gone.',
-  body: 'Set CONTINUARR_PLEX_TOKEN again and restart Continuarr to read from Plex.',
-}
 const SERVER_LATER = 'Choosing a server comes with plex.tv linking.'
-const ACCOUNT_HELP = 'Plex signs in through plex.tv, so there is no key to paste. Continuarr never shows the Plex token.'
 
 /** A saved URL with no token is a link that needs renewing, such as one saved before secrets were stored as text. */
 type LinkState = 'notLinked' | 'linked' | 'expired'
@@ -62,12 +56,15 @@ function linkState(saved: PlexConnection): LinkState {
 
 interface LinkView {
   pill: { tone: PillTone; text: string }
-  meta: string
+  meta: ReactNode
   banner?: { title: string; body: string }
   account: { icon: IconName; text: string; tone: string }
   link: { label: string; primary: boolean }
+  help: string
   canUnlink: boolean
 }
+
+const PLEX_TV_HELP = 'Plex signs in through plex.tv, so there is no key to paste. Continuarr never shows the Plex token.'
 
 // The API has no account name, server list, or sync time, so each line says only what it does know.
 const LINK_VIEWS: Record<LinkState, LinkView> = {
@@ -76,6 +73,7 @@ const LINK_VIEWS: Record<LinkState, LinkView> = {
     meta: 'Not linked yet',
     account: { icon: 'unlock', text: 'No Plex account is linked yet.', tone: 'text-ink-400' },
     link: { label: 'Link with plex.tv', primary: true },
+    help: PLEX_TV_HELP,
     canUnlink: false,
   },
   linked: {
@@ -83,6 +81,7 @@ const LINK_VIEWS: Record<LinkState, LinkView> = {
     meta: 'Signed in with plex.tv',
     account: { icon: 'lock', text: 'A Plex token is saved.', tone: 'text-ink-100' },
     link: { label: 'Re-link', primary: false },
+    help: PLEX_TV_HELP,
     canUnlink: true,
   },
   expired: {
@@ -91,7 +90,27 @@ const LINK_VIEWS: Record<LinkState, LinkView> = {
     banner: { title: 'The plex.tv sign-in expired.', body: 'Syncing is paused. Re-link to pick up where it stopped.' },
     account: { icon: 'unlock', text: 'No Plex token is saved anymore.', tone: 'text-ink-400' },
     link: { label: 'Re-link with plex.tv', primary: true },
+    help: PLEX_TV_HELP,
     canUnlink: true,
+  },
+}
+
+// A seeded connection never went through plex.tv, so it can't be re-linked, and its fix is the env var.
+const SEEDED_VIEWS: Partial<Record<LinkState, Partial<LinkView>>> = {
+  linked: {
+    meta: SEEDED_META,
+    link: { label: 'Link with plex.tv', primary: false },
+    help: 'This server comes from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN. Continuarr never shows the Plex token.',
+  },
+  expired: {
+    pill: { tone: 'warn', text: 'Token missing' },
+    meta: SEEDED_META,
+    banner: {
+      title: 'The Plex token from CONTINUARR_PLEX_TOKEN is gone.',
+      body: 'Set CONTINUARR_PLEX_TOKEN again and restart Continuarr to read from Plex.',
+    },
+    link: { label: 'Link with plex.tv', primary: false },
+    help: 'This server comes from CONTINUARR_PLEX_URL. Set CONTINUARR_PLEX_TOKEN and restart Continuarr.',
   },
 }
 
@@ -164,9 +183,8 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
   const [outcome, setOutcome] = useState<Outcome>()
   const refocusUnlink = useRef(false)
   const state = linkState(saved)
-  const view = LINK_VIEWS[state]
   const seeded = saved.source === 'ENVIRONMENT'
-  const banner = view.banner && seeded ? SEEDED_EXPIRED_BANNER : view.banner
+  const view: LinkView = seeded ? { ...LINK_VIEWS[state], ...SEEDED_VIEWS[state] } : LINK_VIEWS[state]
   const confirming = outcome === 'confirming' || outcome === 'unlinking'
 
   async function unlink() {
@@ -191,14 +209,14 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
       <CardHead
         kind="plex"
         titleId={titleId}
-        meta={seeded ? SEEDED_META : view.meta}
+        meta={view.meta}
         pill={<Pill tone={view.pill.tone}>{view.pill.text}</Pill>}
       />
       <div aria-live="polite">
-        {banner && (
+        {view.banner && (
           <div className="mx-3.5 mt-2.5">
-            <Banner tone="warn" title={banner.title}>
-              {banner.body}
+            <Banner tone="warn" title={view.banner.title}>
+              {view.banner.body}
             </Banner>
           </div>
         )}
@@ -319,7 +337,7 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
                 </div>
               </div>
             )}
-            <p className={`text-ink-400 ${SMALL_TEXT}`}>{ACCOUNT_HELP}</p>
+            <p className={`text-ink-400 ${SMALL_TEXT}`}>{view.help}</p>
           </div>
         </div>
       </div>

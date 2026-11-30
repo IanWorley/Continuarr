@@ -68,7 +68,7 @@ it.each([
     saved: SEEDED,
     pill: 'Linked',
     meta: 'Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN',
-    link: 'Re-link, coming later',
+    link: 'Link with plex.tv, coming later',
     canUnlink: true,
   },
   {
@@ -101,7 +101,9 @@ it('points a seeded connection whose token is gone at the env var, not plex.tv',
   openCard()
 
   expect(await screen.findByText('The Plex token from CONTINUARR_PLEX_TOKEN is gone.')).toBeDefined()
-  expect(screen.queryByText('The plex.tv sign-in expired.')).toBeNull()
+  expect(screen.getByText('Token missing')).toBeDefined()
+  expect(screen.queryByText(/plex\.tv sign-in|Re-link|no key to paste/)).toBeNull()
+  expect(screen.queryByRole('button', { name: /Re-link/ })).toBeNull()
 })
 
 it('asks before it unlinks, and Cancel sends nothing', async () => {

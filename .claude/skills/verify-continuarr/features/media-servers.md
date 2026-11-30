@@ -8,7 +8,8 @@ The Media servers page shows one card per configured server. A server with nothi
 - `page-add` adds a card, moves focus to its heading, and drops that type from `Add server`.
 - `page-reload` loads again without asking when nothing is unsaved.
 - `page-reload-confirm` asks `Discard unsaved changes to Jellyfin?` in the toolbar, on a full-width row on phones. `Cancel` keeps the edits, and `Discard changes` puts back what is saved.
-- `plex-linked` shows `Linked`, with the meta line `Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN` or `Signed in with plex.tv`.
+- `plex-linked` shows `Linked`. A plex.tv link has the meta line `Signed in with plex.tv` and offers `Re-link`. A seeded one has `Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN` and offers `Link with plex.tv`.
+- `plex-seeded-no-token` shows `Token missing` and a banner that points at `CONTINUARR_PLEX_TOKEN`, never at plex.tv.
 - `plex-expired` shows `Re-link needed`, the `The plex.tv sign-in expired.` banner, and a disabled `Re-link with plex.tv`.
 - `plex-unlink` asks `Unlink Plex?`, then shows `Unlinked.` and `Not linked`, and `GET /api/v1/plex/connection` returns nothing saved.
 - `card-later-zone` is a disabled group named `Coming later` whose switch is `aria-disabled` and out of the tab order, with a disabled `Sync interval`. `Test connection, coming later` is `aria-disabled`.

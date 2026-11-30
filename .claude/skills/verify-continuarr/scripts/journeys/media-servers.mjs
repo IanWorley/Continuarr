@@ -67,9 +67,9 @@ await runJourney(async ({ page, step, record }) => {
   await plex.getByText('Linked', { exact: true }).waitFor()
   assert.equal(await jellyfin.count(), 0, 'Jellyfin has nothing saved, so it has no card')
   assert.equal(
-    await plex.getByRole('button', { name: 'Re-link, coming later' }).getAttribute('aria-disabled'),
+    await plex.getByRole('button', { name: 'Link with plex.tv, coming later' }).getAttribute('aria-disabled'),
     'true',
-    'Re-link waits for plex.tv linking',
+    'a seeded server offers Link with plex.tv, which waits for plex.tv linking',
   )
   const plexZone = await comingLater(plex)
   assert.deepEqual(plexZone, inert, 'the Coming later zone and Test connection are inert')
