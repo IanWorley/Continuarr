@@ -30,7 +30,12 @@ const api = createClient<paths>({
     const method = request.method.toUpperCase()
     if (!isHttpMethod(method)) throw new Error(`Unsupported method ${request.method}`)
     const body = request.body ? await request.text() : null
-    return apiFetch(`${url.pathname}${url.search}`, { method, headers: request.headers, body })
+    const response = await apiFetch(`${url.pathname}${url.search}`, { method, headers: request.headers, body })
+    if (response.ok) return response
+    // openapi-fetch reads an error body before it returns, and a body that never finishes would turn a clear status
+    // into a timeout. The fetchers report only the status, so it gets a copy without the body.
+    void response.body?.cancel()
+    return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
   },
 })
 
