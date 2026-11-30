@@ -14,4 +14,4 @@ A PR that adds or reshapes a primitive, or writes or replaces a decision page, u
 | Router | `frontend/src/router.tsx` | `docs/internals/public-routes.md` | Every page route, the session redirect to `/login`, and the setup redirect. |
 | Shell | `frontend/src/shell` | [] | The signed-in layout: header, icon rail, navigation drawer, and `Icon`. New signed-in pages nest under it. |
 | Auth layout | `frontend/src/auth` | [] | The signed-out page frame and the form parts that login and setup share. |
-| Settings cards | `frontend/src/settings/cardParts.tsx` | [] | The row layout, `FieldRow`, `SectionTitle`, and status `Pill` for a media server's settings card. |
+| Settings cards | `frontend/src/settings/cardParts.tsx`, `frontend/src/settings/laterSamples.ts` | [] | The row layout, `FieldRow`, `SectionTitle`, and status `Pill` for a media server's settings card. `CardFooter` puts Test connection beside the card's Save, `LaterButton` is a focusable `aria-disabled` button for an action with no endpoint yet, and `LaterZone` shows the sample data in `LATER_SAMPLES` in an inert Coming later box. |
