@@ -10,7 +10,7 @@ A PR that adds or reshapes a primitive, or writes or replaces a decision page, u
 | `security` module | `backend/src/main/kotlin/xyz/ianworley/continuarr/security` | `docs/internals/public-routes.md` | Login, logout, CSRF, first-run setup, and the admin account. It exposes no types. |
 | `web` module | `backend/src/main/kotlin/xyz/ianworley/continuarr/web` | `docs/internals/public-routes.md` | Serving the SPA and its client-side routes, and redacting request bodies from JSON parse errors. |
 | Liquibase changelog | `backend/src/main/resources/db/changelog` | `docs/internals/liquibase-changesets-are-immutable.md` | Every schema change, as a new changeset listed in `db.changelog-master.yaml`. |
-| API client | `frontend/src/api` | [] | Every request from the SPA. `apiFetch` adds the CSRF header, the session cookie, and a timeout. Its types come from the generated `schema.d.ts`. |
+| API client | `frontend/src/api` | [] | Every request from the SPA. `apiFetch` adds the CSRF header, the session cookie, and a timeout. Fetchers for paths in the generated `schema.d.ts` call them through `openapi-fetch`, which types the response and still sends through `apiFetch`, so they need no type assertion. |
 | Router | `frontend/src/router.tsx` | `docs/internals/public-routes.md` | Every page route, the session redirect to `/login`, and the setup redirect. |
 | Shell | `frontend/src/shell` | [] | The signed-in layout: header, icon rail, navigation drawer, and `Icon`. New signed-in pages nest under it. |
 | Auth layout | `frontend/src/auth` | [] | The signed-out page frame and the form parts that login and setup share. |
