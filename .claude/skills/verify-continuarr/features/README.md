@@ -37,4 +37,4 @@ Every page route in `frontend/src/router.tsx` and every API path in `backend/ope
 - [Jellyfin connection](./jellyfin-connection.md) covers saving the Jellyfin URL and API key through the API, its validation, and reading back the URL and the key's state without the key.
 - [Jellyfin card](./jellyfin-card.md) covers the Media servers page's Jellyfin card: the key state, the field checks, saving, and the failure states at desktop and phone widths.
 - [Plex connection](./plex-connection.md) covers seeding the Plex connection from env vars and reading it back through the API without the token.
-- [Media servers page](./media-servers.md) covers Add server, Reload and its discard prompt, the Plex card's states and Unlink, and the dimmed Sync zone on each card.
+- [Media servers page](./media-servers.md) covers Add server, Reload and its discard prompt, the Plex card's states and Unlink, and the Coming later zone and Test connection on each card.

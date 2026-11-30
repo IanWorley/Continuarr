@@ -12,6 +12,8 @@ const DESKTOP_CONTROL_HEIGHT = 36
 const TOUCH_TARGET = 44
 const LABEL_COLUMN_WIDTH = 128
 const LABEL_GAP = 12
+// The gap between Test connection and Save in the card footer.
+const FOOTER_GAP = 8
 const HTTP_INTERNAL_SERVER_ERROR = 500
 const JELLYFIN_URL = 'http://jellyfin.verify.local:8096'
 const NEW_URL = 'https://jf.verify.example'
@@ -33,6 +35,7 @@ await runJourney(async ({ page, step, record }) => {
   const urlField = card.getByLabel('Server URL')
   const keyField = card.getByLabel('API key')
   const save = card.getByRole('button', { name: 'Save' })
+  const test = card.getByRole('button', { name: 'Test connection, coming later' })
   const focusedId = () => page.evaluate(() => document.activeElement?.id ?? null)
   const box = async (/** @type {import('playwright-core').Locator} */ locator) => {
     const found = await locator.boundingBox()
@@ -142,12 +145,25 @@ await runJourney(async ({ page, step, record }) => {
   const phoneLabel = await box(card.getByText('Server URL', { exact: true }))
   const phoneField = await box(urlField)
   const phoneSave = await box(save)
-  const phone = { urlHeight: phoneField.height, saveHeight: phoneSave.height, saveWidth: phoneSave.width }
+  const phoneTest = await box(test)
+  const phone = {
+    urlHeight: phoneField.height,
+    saveHeight: phoneSave.height,
+    saveWidth: phoneSave.width,
+    testWidth: phoneTest.width,
+  }
   assert.equal(phone.urlHeight, TOUCH_TARGET, 'phone fields are 44px')
   assert.equal(phone.saveHeight, TOUCH_TARGET, 'phone buttons are 44px')
   assert.ok(phoneLabel.y + phoneLabel.height <= phoneField.y, 'phone labels sit above their fields')
   assert.equal(Math.round(phoneLabel.x), Math.round(phoneField.x), 'phone labels line up with their fields')
-  assert.equal(Math.round(phoneSave.width), Math.round(phoneField.width), 'Save fills the footer row on phones')
+  assert.equal(phoneTest.y, phoneSave.y, 'Test and Save share the footer row on phones')
+  assert.equal(Math.round(phoneTest.x), Math.round(phoneField.x), 'Test starts the footer row')
+  assert.equal(Math.round(phoneSave.x), Math.round(phoneTest.x + phoneTest.width + FOOTER_GAP), 'Save sits right after Test')
+  assert.equal(
+    Math.round(phoneSave.x + phoneSave.width),
+    Math.round(phoneField.x + phoneField.width),
+    'Save grows to fill the rest of the footer row',
+  )
   await step('phone-stored')
 
   await urlField.fill('http://jelly_fin.local:8096')

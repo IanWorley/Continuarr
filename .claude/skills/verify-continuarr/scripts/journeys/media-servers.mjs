@@ -8,6 +8,8 @@ const PLEX_PATH = '/api/v1/plex/connection'
 const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }
 const TOUCH_TARGET = 44
+// The toolbar's side padding on phones, which the full-width discard question sits inside.
+const PHONE_TOOLBAR_INSET = 8
 const TYPED_URL = 'http://jellyfin.verify.local:8096'
 const NOTHING_SAVED = { url: null, source: null, tokenState: 'NONE' }
 
@@ -28,7 +30,7 @@ await runJourney(async ({ page, step, record }) => {
   const jellyfin = page.getByRole('region', { name: 'Jellyfin' })
   const plex = page.getByRole('region', { name: 'Plex' })
   const addServer = page.getByRole('button', { name: 'Add server' })
-  const reload = page.getByRole('button', { name: 'Reload' })
+  const reload = page.getByRole('button', { name: 'Reload server settings' })
   const pick = (/** @type {string} */ name) => page.getByRole('button', { name, exact: true })
   const readPlex = async () => {
     const response = await page.request.get(`${FRONTEND_URL}${PLEX_PATH}`)
@@ -37,13 +39,23 @@ await runJourney(async ({ page, step, record }) => {
     return { status: response.status(), body: JSON.parse(text) }
   }
   const comingLater = async (/** @type {import('playwright-core').Locator} */ card) => {
-    const zone = card.getByRole('group', { name: 'Sync Later' })
-    const sync = zone.getByRole('switch')
+    const zone = card.getByRole('group', { name: 'Coming later' })
+    const sync = zone.getByRole('switch', { name: 'Sync' })
     return {
       zoneDisabled: await zone.isDisabled(),
       switchAriaDisabled: await sync.getAttribute('aria-disabled'),
       switchFocusable: await sync.evaluate((element) => element.tabIndex >= 0),
+      intervalDisabled: await zone.getByLabel('Sync interval').isDisabled(),
+      testAriaDisabled: await card.getByRole('button', { name: 'Test connection, coming later' }).getAttribute('aria-disabled'),
     }
+  }
+  /** @type {Awaited<ReturnType<typeof comingLater>>} */
+  const inert = {
+    zoneDisabled: true,
+    switchAriaDisabled: 'true',
+    switchFocusable: false,
+    intervalDisabled: true,
+    testAriaDisabled: 'true',
   }
 
   await page.setViewportSize(DESKTOP)
@@ -52,12 +64,16 @@ await runJourney(async ({ page, step, record }) => {
   await page.getByLabel('Password').fill(admin.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL(`${FRONTEND_URL}${HOME_PATH}`)
-  await plex.getByText('Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN.').waitFor()
+  await plex.getByText('Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN').waitFor()
   await plex.getByText('Linked', { exact: true }).waitFor()
   assert.equal(await jellyfin.count(), 0, 'Jellyfin has nothing saved, so it has no card')
-  assert.equal(await plex.getByRole('button', { name: 'Re-link' }).getAttribute('aria-disabled'), 'true', 'Re-link waits for plex.tv linking')
+  assert.equal(
+    await plex.getByRole('button', { name: 'Re-link, coming later' }).getAttribute('aria-disabled'),
+    'true',
+    'Re-link waits for plex.tv linking',
+  )
   const plexZone = await comingLater(plex)
-  assert.deepEqual(plexZone, { zoneDisabled: true, switchAriaDisabled: 'true', switchFocusable: false }, 'the sync zone is inert')
+  assert.deepEqual(plexZone, inert, 'the Coming later zone and Test connection are inert')
   await step('desktop-plex-seeded')
 
   await addServer.click()
@@ -69,7 +85,7 @@ await runJourney(async ({ page, step, record }) => {
   const focusedHeading = await page.evaluate(() => document.activeElement?.textContent ?? null)
   assert.equal(focusedHeading, 'Jellyfin', 'focus moves to the added card')
   const jellyfinZone = await comingLater(jellyfin)
-  assert.deepEqual(jellyfinZone, plexZone, 'both cards have the same inert sync zone')
+  assert.deepEqual(jellyfinZone, inert, 'both cards have the same inert Coming later zone')
   await step('desktop-both-cards')
 
   const urlField = jellyfin.getByLabel('Server URL')
@@ -81,21 +97,21 @@ await runJourney(async ({ page, step, record }) => {
   assert.equal(await urlField.inputValue(), TYPED_URL, 'Cancel keeps what was typed')
   await reload.click()
   await page.getByRole('button', { name: 'Discard changes' }).click()
-  await page.getByRole('button', { name: 'Reload', disabled: false }).waitFor()
+  await page.getByRole('button', { name: 'Reload server settings', disabled: false }).waitFor()
   assert.equal(await urlField.inputValue(), '', 'Discard changes puts back what is saved')
   await step('desktop-reload-discarded')
 
   await runSql("UPDATE plex_connection SET source = 'PLEX_TV'")
   await reload.click()
-  await plex.getByText('Linked through plex.tv.').waitFor()
+  await plex.getByText('Signed in with plex.tv').waitFor()
   await step('desktop-plex-linked-plex-tv-set-by-sql')
 
   await runSql('UPDATE plex_connection SET token = NULL')
   await reload.click()
-  await plex.getByText('Your Plex link expired.').waitFor()
+  await plex.getByText('The plex.tv sign-in expired.').waitFor()
   await plex.getByText('Re-link needed').waitFor()
   assert.equal(
-    await plex.getByRole('button', { name: 'Re-link with plex.tv' }).getAttribute('aria-disabled'),
+    await plex.getByRole('button', { name: 'Re-link with plex.tv, coming later' }).getAttribute('aria-disabled'),
     'true',
     'Re-link with plex.tv waits for plex.tv linking',
   )
@@ -141,6 +157,21 @@ await runJourney(async ({ page, step, record }) => {
   assert.equal(phoneReload.height, TOUCH_TARGET, 'phone toolbar buttons are 44px')
   await step('phone-both-cards')
 
+  await jellyfin.getByLabel('Server URL').fill(TYPED_URL)
+  await reload.click()
+  const question = page.getByRole('group', { name: 'Discard unsaved changes to Jellyfin?' })
+  await question.waitFor()
+  assert.equal(await reload.count(), 0, 'the question takes the place of Reload')
+  const phoneQuestion = await question.boundingBox()
+  const phoneCancel = await question.getByRole('button', { name: 'Cancel' }).boundingBox()
+  const phoneDiscard = await question.getByRole('button', { name: 'Discard changes' }).boundingBox()
+  assert.ok(phoneQuestion && phoneCancel && phoneDiscard, 'the question and its buttons are on screen')
+  assert.equal(Math.round(phoneQuestion.width), PHONE.width - 2 * PHONE_TOOLBAR_INSET, 'the question takes a full-width row')
+  assert.equal(Math.round(phoneCancel.width), Math.round(phoneDiscard.width), 'Cancel and Discard changes share the row')
+  await step('phone-reload-asks')
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await reload.waitFor()
+
   assert.ok(!(await readFile(backendLog, 'utf8')).includes(plexToken), 'the backend log never holds the Plex token')
   await record('media-servers', {
     comingLater: plexZone,
@@ -148,6 +179,7 @@ await runJourney(async ({ page, step, record }) => {
     unlinked,
     anonymousUnlinkStatus: anonymousUnlink.status,
     phoneReloadHeight: phoneReload.height,
+    phoneQuestionWidth: phoneQuestion.width,
     tokenInResponsesOrBackendLog: false,
   })
 })
