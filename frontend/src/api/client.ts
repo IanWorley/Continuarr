@@ -1,7 +1,8 @@
 // The one way pages call the backend: same-origin fetch with the session cookie and Spring
 // Security's SPA CSRF token. See docs/plan.md#security.
 
-import type { components } from './schema'
+import createClient from 'openapi-fetch'
+import type { components, paths } from './schema'
 
 export const CSRF_COOKIE_NAME = 'XSRF-TOKEN'
 export const CSRF_HEADER_NAME = 'X-XSRF-TOKEN'
@@ -16,6 +17,22 @@ export const API_TIMEOUT_MS = 10_000
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 const STATE_CHANGING_METHODS: ReadonlySet<HttpMethod> = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const HTTP_METHODS: ReadonlySet<string> = new Set<HttpMethod>(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+
+const isHttpMethod = (method: string): method is HttpMethod => HTTP_METHODS.has(method)
+
+// Typed requests for the paths in openapi.json. Every call still goes out through apiFetch, so CSRF, the session cookie,
+// and the timeout stay in one place. openapi-fetch needs an absolute base URL to build its Request.
+const api = createClient<paths>({
+  baseUrl: globalThis.location.origin,
+  fetch: async (request) => {
+    const url = new URL(request.url)
+    const method = request.method.toUpperCase()
+    if (!isHttpMethod(method)) throw new Error(`Unsupported method ${request.method}`)
+    const body = request.body ? await request.text() : null
+    return apiFetch(`${url.pathname}${url.search}`, { method, headers: request.headers, body })
+  },
+})
 
 export type ApiRequestInit = Omit<RequestInit, 'method' | 'credentials' | 'signal'> & { method?: HttpMethod }
 
@@ -57,22 +74,16 @@ export function logout(): Promise<Response> {
 
 /** The signed-in admin; rejects when this browser has no session. */
 export async function fetchSession(): Promise<Session> {
-  const response = await apiFetch(AUTH_PATH)
-  if (!response.ok) {
-    throw new Error(`GET ${AUTH_PATH} returned ${response.status}`)
-  }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated types and OpenApiSpecTest pin the shape.
-  return (await response.json()) as Session
+  const { data, response } = await api.GET(AUTH_PATH)
+  if (data === undefined) throw new Error(`GET ${AUTH_PATH} returned ${response.status}`)
+  return data
 }
 
 /** Whether the admin still has to be created; anyone may ask. */
 export async function fetchSetupStatus(): Promise<SetupStatus> {
-  const response = await apiFetch(SETUP_PATH)
-  if (!response.ok) {
-    throw new Error(`GET ${SETUP_PATH} returned ${response.status}`)
-  }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated types and OpenApiSpecTest pin the shape.
-  return (await response.json()) as SetupStatus
+  const { data, response } = await api.GET(SETUP_PATH)
+  if (data === undefined) throw new Error(`GET ${SETUP_PATH} returned ${response.status}`)
+  return data
 }
 
 /** Creates the admin; answers 204, or 400, 403, or 409 as documented in openapi.json. */
@@ -86,12 +97,9 @@ export function setUp(request: SetupRequest): Promise<Response> {
 
 /** The saved Jellyfin URL and whether an API key is saved. Never the key itself. */
 export async function fetchJellyfinConnection(): Promise<JellyfinConnection> {
-  const response = await apiFetch(JELLYFIN_CONNECTION_PATH)
-  if (!response.ok) {
-    throw new Error(`GET ${JELLYFIN_CONNECTION_PATH} returned ${response.status}`)
-  }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated types and OpenApiSpecTest pin the shape.
-  return (await response.json()) as JellyfinConnection
+  const { data, response } = await api.GET(JELLYFIN_CONNECTION_PATH)
+  if (data === undefined) throw new Error(`GET ${JELLYFIN_CONNECTION_PATH} returned ${response.status}`)
+  return data
 }
 
 /** Replaces the saved connection; answers 204, or 400 as documented in openapi.json. */
