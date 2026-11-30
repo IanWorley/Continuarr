@@ -6,19 +6,34 @@ import {
   BUSY_BUTTON_CLASSES,
   COMPACT_FIELD_CLASSES,
   DANGER_BUTTON_CLASSES,
+  GHOST_BUTTON_CLASSES,
   PRIMARY_BUTTON_CLASSES,
   SECONDARY_BUTTON_CLASSES,
   Spinner,
   UNAVAILABLE_BUTTON_CLASSES,
 } from '../auth/formParts.tsx'
-import { Icon } from '../shell/Icon.tsx'
+import { Icon, type IconName } from '../shell/Icon.tsx'
 import { LaterTag } from '../shell/LaterTag.tsx'
-import { CardHead, FieldRow, LaterZone, Pill, ROW, ROW_LABEL, SectionTitle, SMALL_TEXT, type PillTone } from './cardParts.tsx'
+import {
+  CardFooter,
+  CardHead,
+  FieldRow,
+  LaterButton,
+  LaterZone,
+  Pill,
+  ROW,
+  ROW_LABEL,
+  SectionTitle,
+  SMALL_TEXT,
+  type PillTone,
+} from './cardParts.tsx'
 import { focusOnMount } from './focus.ts'
 import { plexConnectionQuery } from './servers.ts'
 
 const NOTHING_SAVED: PlexConnection = { url: null, source: null, tokenState: 'NONE' }
-const LINK_LATER = 'Linking through plex.tv comes in a later release.'
+const SEEDED_META = 'Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN'
+const SERVER_LATER = 'Choosing a server comes with plex.tv linking.'
+const ACCOUNT_HELP = 'Plex signs in through plex.tv, so there is no key to paste. Continuarr never shows the Plex token.'
 
 /** A saved URL with no token is a link that needs renewing, such as one saved before secrets were stored as text. */
 type LinkState = 'notLinked' | 'linked' | 'expired'
@@ -28,10 +43,45 @@ function linkState(saved: PlexConnection): LinkState {
   return saved.tokenState === 'STORED' ? 'linked' : 'expired'
 }
 
-const PILLS: Record<LinkState, { tone: PillTone; text: string }> = {
-  notLinked: { tone: 'off', text: 'Not linked' },
-  linked: { tone: 'ok', text: 'Linked' },
-  expired: { tone: 'warn', text: 'Re-link needed' },
+interface LinkView {
+  pill: { tone: PillTone; text: string }
+  meta: string
+  banner?: { title: string; body: string }
+  account: { icon: IconName; text: string; tone: string }
+  /** The plex.tv button. It is the card's one amber button until the link works, then Save is. */
+  link: { label: string; primary: boolean }
+  canUnlink: boolean
+}
+
+// The API has no account name, server list, or sync time, so each line says only what it does know.
+const LINK_VIEWS: Record<LinkState, LinkView> = {
+  notLinked: {
+    pill: { tone: 'off', text: 'Not linked' },
+    meta: 'Not linked yet',
+    account: { icon: 'unlock', text: 'No Plex account is linked yet.', tone: 'text-ink-400' },
+    link: { label: 'Link with plex.tv', primary: true },
+    canUnlink: false,
+  },
+  linked: {
+    pill: { tone: 'ok', text: 'Linked' },
+    meta: 'Signed in with plex.tv',
+    account: { icon: 'lock', text: 'A Plex token is saved.', tone: 'text-ink-100' },
+    link: { label: 'Re-link', primary: false },
+    canUnlink: true,
+  },
+  expired: {
+    pill: { tone: 'warn', text: 'Re-link needed' },
+    meta: "No token saved, so Continuarr can't read from Plex",
+    banner: { title: 'The plex.tv sign-in expired.', body: 'Syncing is paused. Re-link to pick up where it stopped.' },
+    account: { icon: 'unlock', text: 'No Plex token is saved anymore.', tone: 'text-ink-400' },
+    link: { label: 'Re-link with plex.tv', primary: true },
+    canUnlink: true,
+  },
+}
+
+/** The host and port the saved URL reaches, or the whole URL if it doesn't parse. */
+function hostOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).host : url
 }
 
 /** Where Unlink is, from the inline confirm to what the last attempt left to say. */
@@ -88,12 +138,20 @@ interface PlexLinkProps {
 
 function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
   const queryClient = useQueryClient()
-  const ids = { server: useId(), serverHelp: useId(), later: useId(), confirm: useId() }
+  const ids = {
+    server: useId(),
+    serverHelp: useId(),
+    serverLater: useId(),
+    account: useId(),
+    question: useId(),
+    confirm: useId(),
+  }
   const [outcome, setOutcome] = useState<Outcome>()
   const refocusUnlink = useRef(false)
   const state = linkState(saved)
-  const pill = PILLS[state]
+  const view = LINK_VIEWS[state]
   const seeded = saved.source === 'ENVIRONMENT'
+  const confirming = outcome === 'confirming' || outcome === 'unlinking'
 
   async function unlink() {
     if (outcome === 'unlinking') return
@@ -112,29 +170,19 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
     }
   }
 
-  const account =
-    state === 'notLinked'
-      ? 'No Plex account is linked yet.'
-      : seeded
-        ? 'Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN.'
-        : 'Linked through plex.tv.'
-  const linkLabel = state === 'notLinked' ? 'Link with plex.tv' : state === 'expired' ? 'Re-link with plex.tv' : 'Re-link'
-  const linkClasses = state === 'linked' ? SECONDARY_BUTTON_CLASSES : PRIMARY_BUTTON_CLASSES
-
   return (
     <>
       <CardHead
         kind="plex"
         titleId={titleId}
-        meta={saved.url ?? 'Not linked yet'}
-        pill={<Pill tone={pill.tone}>{pill.text}</Pill>}
+        meta={seeded ? SEEDED_META : view.meta}
+        pill={<Pill tone={view.pill.tone}>{view.pill.text}</Pill>}
       />
       <div aria-live="polite">
-        {state === 'expired' && (
+        {view.banner && (
           <div className="mx-3.5 mt-2.5">
-            <Banner tone="warn" title="Your Plex link expired.">
-              Continuarr has no token for this server anymore, so it can't read from Plex. Re-link with plex.tv to
-              fix it.
+            <Banner tone="warn" title={view.banner.title}>
+              {view.banner.body}
             </Banner>
           </div>
         )}
@@ -154,114 +202,136 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
           </div>
         )}
       </div>
-      <SectionTitle>Account</SectionTitle>
+      <SectionTitle>Connection</SectionTitle>
       <div className="px-3.5 pt-1.5 pb-2.5">
-        <div className={ROW}>
-          <span className={ROW_LABEL}>plex.tv</span>
-          <p className={`flex items-start gap-1.5 tablet:pt-2 ${state === 'linked' ? 'text-ink-100' : 'text-ink-400'}`}>
-            <Icon name={state === 'linked' ? 'lock' : 'unlock'} className="mt-0.5 size-3.75" />
-            {account}
-          </p>
-        </div>
-        <FieldRow
-          label="Server"
-          inputId={ids.server}
-          error={undefined}
-          hints={
-            <p id={ids.serverHelp} className={`flex items-center gap-2 text-ink-400 ${SMALL_TEXT}`}>
-              <LaterTag />
-              Choosing a server from your account comes with plex.tv linking.
-            </p>
-          }
-        >
-          <select
-            id={ids.server}
-            disabled
-            aria-describedby={ids.serverHelp}
-            className={`${COMPACT_FIELD_CLASSES} cursor-not-allowed bg-ink-850 text-ink-400`}
+        {saved.url ? (
+          <FieldRow
+            label="Server"
+            inputId={ids.server}
+            error={undefined}
+            hints={
+              <>
+                <p id={ids.serverHelp} className={`text-ink-400 ${SMALL_TEXT}`}>
+                  Reached at {hostOf(saved.url)}.
+                </p>
+                <p id={ids.serverLater} className={`flex items-center gap-2 text-ink-400 ${SMALL_TEXT}`}>
+                  <LaterTag />
+                  {SERVER_LATER}
+                </p>
+              </>
+            }
           >
-            <option>{saved.url ?? 'No servers yet'}</option>
-          </select>
-        </FieldRow>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-ink-700 bg-ink-850 px-3.5 py-2.5">
-        {outcome === 'confirming' || outcome === 'unlinking' ? (
-          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
-            <p id={ids.confirm} className={`min-w-0 flex-[1_1_14rem] ${SMALL_TEXT}`}>
-              <span className="font-semibold">Unlink Plex?</span> Continuarr forgets this server and its token.
-              {seeded && ' It comes back on the next start while the env vars are set.'}
-            </p>
-            <div className="flex w-full gap-2 tablet:ml-auto tablet:w-auto">
-              <button
-                type="button"
-                ref={focusOnMount}
-                aria-disabled={outcome === 'unlinking'}
-                onClick={() => {
-                  if (outcome === 'unlinking') return
-                  refocusUnlink.current = true
-                  setOutcome(undefined)
-                }}
-                className={`flex-1 ${SECONDARY_BUTTON_CLASSES} ${UNAVAILABLE_BUTTON_CLASSES}`}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                aria-disabled={outcome === 'unlinking'}
-                aria-describedby={ids.confirm}
-                onClick={() => void unlink()}
-                className={`flex-1 ${DANGER_BUTTON_CLASSES} ${outcome === 'unlinking' ? BUSY_BUTTON_CLASSES : ''}`}
-              >
-                {outcome === 'unlinking' && <Spinner />}
-                {outcome === 'unlinking' ? 'Unlinking…' : 'Unlink'}
-              </button>
-            </div>
-          </div>
+            <select
+              id={ids.server}
+              disabled
+              aria-describedby={`${ids.serverHelp} ${ids.serverLater}`}
+              className={`${COMPACT_FIELD_CLASSES} cursor-not-allowed bg-ink-850 text-ink-400`}
+            >
+              <option>{saved.url}</option>
+            </select>
+          </FieldRow>
         ) : (
-          <>
-            <div className={`flex min-w-0 flex-col gap-1 ${SMALL_TEXT}`}>
-              <output>
-                {outcome === 'unlinked' && (
-                  <p className="flex items-center gap-1.5 font-semibold text-ok">
-                    <Icon name="check" className="size-3.75" />
-                    Unlinked. Continuarr no longer reads from this server.
-                  </p>
-                )}
-              </output>
-              <p id={ids.later} className="flex items-center gap-2 text-ink-400">
-                <LaterTag />
-                {LINK_LATER}
-              </p>
-            </div>
-            <div className="flex w-full gap-2 tablet:ml-auto tablet:w-auto">
-              {state !== 'notLinked' && (
-                <button
-                  type="button"
-                  ref={(button) => {
-                    if (button && refocusUnlink.current) {
-                      refocusUnlink.current = false
-                      button.focus()
-                    }
-                  }}
-                  onClick={() => setOutcome('confirming')}
-                  className={`flex-1 ${DANGER_BUTTON_CLASSES}`}
-                >
-                  Unlink
-                </button>
-              )}
-              <button
-                type="button"
-                aria-disabled="true"
-                aria-describedby={ids.later}
-                className={`flex-1 ${linkClasses} ${UNAVAILABLE_BUTTON_CLASSES}`}
-              >
-                <Icon name="link" className="size-3.75" />
-                {linkLabel}
-              </button>
-            </div>
-          </>
+          <div className={ROW}>
+            <span className={ROW_LABEL}>Server</span>
+            <p className="text-ink-400 tablet:pt-2">None. Link a Plex account to choose a server.</p>
+          </div>
         )}
+        <div className={ROW}>
+          <span id={ids.account} className={ROW_LABEL}>
+            Account
+          </span>
+          <div className="flex min-w-0 flex-col gap-1.25">
+            {confirming ? (
+              <fieldset aria-labelledby={ids.question} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                <p id={ids.confirm} className={`min-w-0 flex-[1_1_14rem] tablet:pt-0.5 ${SMALL_TEXT}`}>
+                  <span id={ids.question} className="font-semibold">
+                    Unlink Plex?
+                  </span>{' '}
+                  Continuarr forgets this server and its token.
+                  {seeded && ' It comes back on the next start while the env vars are set.'}
+                </p>
+                <div className="flex w-full gap-2 tablet:ml-auto tablet:w-auto">
+                  <button
+                    type="button"
+                    ref={focusOnMount}
+                    aria-disabled={outcome === 'unlinking'}
+                    onClick={() => {
+                      if (outcome === 'unlinking') return
+                      refocusUnlink.current = true
+                      setOutcome(undefined)
+                    }}
+                    className={`flex-1 ${SECONDARY_BUTTON_CLASSES} ${UNAVAILABLE_BUTTON_CLASSES}`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    aria-disabled={outcome === 'unlinking'}
+                    aria-describedby={ids.confirm}
+                    onClick={() => void unlink()}
+                    className={`flex-1 ${DANGER_BUTTON_CLASSES} ${outcome === 'unlinking' ? BUSY_BUTTON_CLASSES : ''}`}
+                  >
+                    {outcome === 'unlinking' && <Spinner />}
+                    {outcome === 'unlinking' ? 'Unlinking…' : 'Unlink'}
+                  </button>
+                </div>
+              </fieldset>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 tablet:min-h-control">
+                <p className={`flex items-start gap-1.5 ${view.account.tone} ${SMALL_TEXT}`}>
+                  <Icon name={view.account.icon} className="mt-0.5 size-3.75" />
+                  {view.account.text}
+                </p>
+                <div className="ml-auto flex flex-wrap gap-1.5">
+                  <LaterButton
+                    label={view.link.label}
+                    className={view.link.primary ? PRIMARY_BUTTON_CLASSES : SECONDARY_BUTTON_CLASSES}
+                  />
+                  {view.canUnlink && (
+                    <button
+                      type="button"
+                      ref={(button) => {
+                        if (button && refocusUnlink.current) {
+                          refocusUnlink.current = false
+                          button.focus()
+                        }
+                      }}
+                      aria-describedby={ids.account}
+                      onClick={() => setOutcome('confirming')}
+                      className={GHOST_BUTTON_CLASSES}
+                    >
+                      Unlink
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            <p className={`text-ink-400 ${SMALL_TEXT}`}>{ACCOUNT_HELP}</p>
+          </div>
+        </div>
       </div>
+      <CardFooter
+        notes={
+          <output>
+            {outcome === 'unlinked' && (
+              <p className="flex items-center gap-1.5 font-semibold text-ok">
+                <Icon name="check" className="size-3.75" />
+                Unlinked. Continuarr no longer reads from this server.
+              </p>
+            )}
+          </output>
+        }
+        // Plex has nothing to save until server choice comes with plex.tv linking.
+        save={
+          <LaterButton
+            label="Save"
+            className={`flex-1 ${view.link.primary ? SECONDARY_BUTTON_CLASSES : PRIMARY_BUTTON_CLASSES}`}
+          >
+            <Icon name="save" className="size-3.75" />
+            Save
+          </LaterButton>
+        }
+      />
       <LaterZone kind="plex" configured={state !== 'notLinked'} />
     </>
   )

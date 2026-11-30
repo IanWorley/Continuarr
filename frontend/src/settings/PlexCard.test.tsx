@@ -12,6 +12,7 @@ const HTTP_INTERNAL_SERVER_ERROR = 500
 const NOTHING_SAVED: PlexConnection = { url: null, source: null, tokenState: 'NONE' }
 const LINKED: PlexConnection = { url: SAVED_URL, source: 'PLEX_TV', tokenState: 'STORED' }
 const EXPIRED: PlexConnection = { url: SAVED_URL, source: 'PLEX_TV', tokenState: 'NONE' }
+const SEEDED: PlexConnection = { url: SAVED_URL, source: 'ENVIRONMENT', tokenState: 'STORED' }
 
 const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>()
 
@@ -45,22 +46,54 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('shows nothing saved as not linked, with linking marked as coming later', async () => {
-  stubBackend(NOTHING_SAVED)
+it.each([
+  {
+    state: 'nothing saved',
+    saved: NOTHING_SAVED,
+    pill: 'Not linked',
+    meta: 'Not linked yet',
+    link: 'Link with plex.tv, coming later',
+    canUnlink: false,
+  },
+  {
+    state: 'a plex.tv link',
+    saved: LINKED,
+    pill: 'Linked',
+    meta: 'Signed in with plex.tv',
+    link: 'Re-link, coming later',
+    canUnlink: true,
+  },
+  {
+    state: 'a link seeded from env vars',
+    saved: SEEDED,
+    pill: 'Linked',
+    meta: 'Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN',
+    link: 'Re-link, coming later',
+    canUnlink: true,
+  },
+  {
+    state: 'a saved URL with no token',
+    saved: EXPIRED,
+    pill: 'Re-link needed',
+    meta: "No token saved, so Continuarr can't read from Plex",
+    link: 'Re-link with plex.tv, coming later',
+    canUnlink: true,
+  },
+])('shows $state with its pill, meta line, and plex.tv action', async ({ saved, pill, meta, link, canUnlink }) => {
+  stubBackend(saved)
   openCard()
 
-  expect(await screen.findByText('Not linked')).toBeDefined()
-  expect(button('Link with plex.tv').getAttribute('aria-disabled')).toBe('true')
-  expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull()
+  expect(await screen.findByText(pill)).toBeDefined()
+  expect(screen.getByText(meta)).toBeDefined()
+  expect(button(link).getAttribute('aria-disabled')).toBe('true')
+  expect(screen.queryByRole('button', { name: 'Unlink' }) !== null).toBe(canUnlink)
 })
 
-it('shows a saved URL with no token as an expired link to re-link', async () => {
+it('warns that an expired link has paused syncing', async () => {
   stubBackend(EXPIRED)
   openCard()
 
-  expect(await screen.findByText('Your Plex link expired.')).toBeDefined()
-  expect(screen.getByText('Re-link needed')).toBeDefined()
-  expect(button('Re-link with plex.tv').getAttribute('aria-disabled')).toBe('true')
+  expect(await screen.findByText('The plex.tv sign-in expired.')).toBeDefined()
 })
 
 it('asks before it unlinks, and Cancel sends nothing', async () => {
