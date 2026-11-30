@@ -250,7 +250,8 @@ function HealthAndLibraries({ sample }: { sample: ServerSample }) {
         ))}
       </dl>
       <SectionTitle>Libraries</SectionTitle>
-      <div className="overflow-x-auto">
+      {/* Chrome gives an overflowing scroller a tab stop, which a large default font size triggers here. */}
+      <div tabIndex={-1} className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead className="max-tablet:sr-only">
             <tr>

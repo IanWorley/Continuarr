@@ -8,12 +8,16 @@ afterEach(cleanup)
 it.each([
   { configured: true, url: 'http://jellyfin.home.lan:8096' },
   { configured: false, url: null },
-])('lets nothing in the Coming later zone take focus (configured: $configured)', ({ configured, url }) => {
+])('gives nothing in the Coming later zone a Tab stop (configured: $configured)', ({ configured, url }) => {
   render(<LaterZone kind="jellyfin" configured={configured} url={url} />)
   const zone = screen.getByRole('group', { name: 'Coming later' })
 
-  for (const element of Array.from(zone.querySelectorAll<HTMLElement>('*'))) element.focus()
+  // jsdom has no tab order, so this checks what decides one: anything that accepts focus has a negative tabIndex.
+  const tabStops = Array.from(zone.querySelectorAll<HTMLElement>('*')).filter((element) => {
+    element.focus()
+    return document.activeElement === element && element.tabIndex >= 0
+  })
 
-  expect(document.activeElement).toBe(document.body)
+  expect(tabStops).toEqual([])
   expect(screen.getByRole('switch', { name: 'Sync' }).getAttribute('aria-disabled')).toBe('true')
 })
