@@ -26,7 +26,7 @@ Preconditions:
 - **Journey.** Run `control.sh drive jellyfin-card`. It runs at 1440 by 900, then at 390 by 844.
 - **First run.** The journey adds the card from `Add server`. Step `01-desktop-first-run` shows the empty card. Fields and Save are 36px, and the label column is 128px wide.
 - **Checks.** Step `02-desktop-key-required-keyboard` types a URL and presses Enter with no key. Focus moves to the key field. Step `03-desktop-two-fields-wrong` shows both field messages and `Fix 2 fields`.
-- **Save.** Step `04-desktop-saved-keyboard` saves with Tab and Enter. `GET` then returns the URL with `"apiKeyState":"STORED"`.
+- **Save.** Step `04-desktop-saved-keyboard` saves from the keyboard. Tab passes Test connection, which comes later, then reaches Save. `GET` then returns the URL with `"apiKeyState":"STORED"`.
 - **Stored.** Step `05-desktop-stored-after-reload` reloads and shows `A key is saved` with the key field empty. Step `06-desktop-unsaved-changes` edits the URL.
 - **Failures.** Steps `07-desktop-save-failed-stubbed-500` and `08-desktop-load-failed-stubbed-500` answer the request with a `500` from the browser's network layer, because a live server can't be made to fail on demand. `Retry` then loads the real settings.
 - **Phone.** Step `09-phone-stored` checks 44px controls, labels above fields, and `Test` beside a `Save` that fills the rest of the footer row. Step `10-phone-url-wrong` shows a field message.
