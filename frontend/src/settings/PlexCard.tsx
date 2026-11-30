@@ -7,7 +7,6 @@ import {
   COMPACT_FIELD_CLASSES,
   DANGER_BUTTON_CLASSES,
   GHOST_BUTTON_CLASSES,
-  PRIMARY_BUTTON_CLASSES,
   SECONDARY_BUTTON_CLASSES,
   Spinner,
   UNAVAILABLE_BUTTON_CLASSES,
@@ -31,7 +30,20 @@ import { focusOnMount } from './focus.ts'
 import { plexConnectionQuery } from './servers.ts'
 
 const NOTHING_SAVED: PlexConnection = { url: null, source: null, tokenState: 'NONE' }
-const SEEDED_META = 'Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN'
+// Break points after each underscore, so a narrow card head wraps the names between words, not inside one.
+const SEEDED_META = (
+  <>
+    Seeded from CONTINUARR_
+    <wbr />
+    PLEX_
+    <wbr />
+    URL and CONTINUARR_
+    <wbr />
+    PLEX_
+    <wbr />
+    TOKEN
+  </>
+)
 const SERVER_LATER = 'Choosing a server comes with plex.tv linking.'
 const ACCOUNT_HELP = 'Plex signs in through plex.tv, so there is no key to paste. Continuarr never shows the Plex token.'
 
@@ -283,10 +295,7 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
                   {view.account.text}
                 </p>
                 <div className="ml-auto flex flex-wrap gap-1.5">
-                  <LaterButton
-                    label={view.link.label}
-                    className={view.link.primary ? PRIMARY_BUTTON_CLASSES : SECONDARY_BUTTON_CLASSES}
-                  />
+                  <LaterButton label={view.link.label} primary={view.link.primary} />
                   {view.canUnlink && (
                     <button
                       type="button"
@@ -323,10 +332,7 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
         }
         // Plex has nothing to save until server choice comes with plex.tv linking.
         save={
-          <LaterButton
-            label="Save"
-            className={`flex-1 ${view.link.primary ? SECONDARY_BUTTON_CLASSES : PRIMARY_BUTTON_CLASSES}`}
-          >
+          <LaterButton label="Save" primary={!view.link.primary} className="flex-1">
             <Icon name="save" className="size-3.75" />
             Save
           </LaterButton>

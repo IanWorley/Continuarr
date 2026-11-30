@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { SECONDARY_BUTTON_CLASSES, UNAVAILABLE_BUTTON_CLASSES } from '../auth/formParts.tsx'
+import { PRIMARY_BUTTON_CLASSES, SECONDARY_BUTTON_CLASSES, UNAVAILABLE_BUTTON_CLASSES } from '../auth/formParts.tsx'
 import { Icon } from '../shell/Icon.tsx'
 import { LaterTag } from '../shell/LaterTag.tsx'
 import { LATER_SAMPLES, SYNC_INTERVALS, type LibrarySample, type ServerSample } from './laterSamples.ts'
@@ -85,7 +85,7 @@ export function CardFooter({ notes, save }: CardFooterProps) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-ink-700 bg-ink-850 px-3.5 py-2.5">
       <div className={`flex min-w-0 flex-col gap-1.5 ${SMALL_TEXT}`}>{notes}</div>
       <div className="flex w-full gap-2 tablet:ml-auto tablet:w-auto">
-        <LaterButton label="Test connection" className={`flex-none ${SECONDARY_BUTTON_CLASSES}`}>
+        <LaterButton label="Test connection" className="flex-none">
           <Icon name="plug" className="size-3.75" />
           <span>
             Test<span className="max-tablet:hidden"> connection</span>
@@ -99,21 +99,23 @@ export function CardFooter({ notes, save }: CardFooterProps) {
 
 interface LaterButtonProps {
   label: string
-  className: string
+  primary?: boolean
+  /** Layout only, such as `flex-1`. */
+  className?: string
   children?: ReactNode
 }
 
 /** A button for an action with no endpoint yet. It keeps its tab stop and says in its name that it comes later. */
-export function LaterButton({ label, className, children }: LaterButtonProps) {
+export function LaterButton({ label, primary = false, className = '', children }: LaterButtonProps) {
   return (
     <button
       type="button"
       aria-disabled="true"
       aria-label={`${label}, coming later`}
-      className={`${className} ${UNAVAILABLE_BUTTON_CLASSES}`}
+      className={`${className} ${primary ? PRIMARY_BUTTON_CLASSES : SECONDARY_BUTTON_CLASSES} ${UNAVAILABLE_BUTTON_CLASSES}`}
     >
       {children ?? label}
-      <LaterTag />
+      <LaterTag tone={primary ? 'inherit' : 'muted'} />
     </button>
   )
 }
