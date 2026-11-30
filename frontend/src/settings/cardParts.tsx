@@ -1,10 +1,12 @@
 import { useId, type ReactNode } from 'react'
+import { SECONDARY_BUTTON_CLASSES, UNAVAILABLE_BUTTON_CLASSES } from '../auth/formParts.tsx'
 import { Icon } from '../shell/Icon.tsx'
 import { LaterTag } from '../shell/LaterTag.tsx'
+import { LATER_SAMPLES, SYNC_INTERVALS, type LibrarySample, type ServerSample } from './laterSamples.ts'
 import { SERVER_NAMES, type ServerKind } from './servers.ts'
 
 // Pieces every media server card shares: the head, the saved-state pill, the section title, labelled field
-// rows, and the dimmed zone for what comes with sync.
+// rows, the footer with Save, and the Coming later zone of sample data under it.
 
 export type PillTone = 'ok' | 'off' | 'warn'
 
@@ -71,47 +73,254 @@ export function SectionTitle({ id, children }: { id?: string; children: ReactNod
   )
 }
 
-const LATER_STATS = ['Users', 'Libraries', 'Last sync']
+interface CardFooterProps {
+  notes: ReactNode
+  /** The card's Save. Give it `flex-1`, so it fills the row beside Test on phones. */
+  save: ReactNode
+}
 
-/** v9's preview of what sync will add to a card. Dimmed, and nothing in it responds. */
-export function ComingLater({ kind }: { kind: ServerKind }) {
-  const titleId = useId()
+/** The bar right under a card's connection fields, so the Coming later zone below never pushes Save out of reach. */
+export function CardFooter({ notes, save }: CardFooterProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-ink-700 bg-ink-850 px-3.5 py-2.5">
+      <div className={`flex min-w-0 flex-col gap-1.5 ${SMALL_TEXT}`}>{notes}</div>
+      <div className="flex w-full gap-2 tablet:ml-auto tablet:w-auto">
+        <LaterButton label="Test connection" className={`flex-none ${SECONDARY_BUTTON_CLASSES}`}>
+          <Icon name="plug" className="size-3.75" />
+          <span>
+            Test<span className="max-tablet:hidden"> connection</span>
+          </span>
+        </LaterButton>
+        {save}
+      </div>
+    </div>
+  )
+}
+
+interface LaterButtonProps {
+  label: string
+  className: string
+  children?: ReactNode
+}
+
+/** A button for an action with no endpoint yet. It keeps its tab stop and says in its name that it comes later. */
+export function LaterButton({ label, className, children }: LaterButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-disabled="true"
+      aria-label={`${label}, coming later`}
+      className={`${className} ${UNAVAILABLE_BUTTON_CLASSES}`}
+    >
+      {children ?? label}
+      <LaterTag />
+    </button>
+  )
+}
+
+const NUMBER = new Intl.NumberFormat('en')
+const PLAIN_HTTP = /^http:/i
+const TLS_NOTES = {
+  plainHttp: 'Not applicable. This URL uses http, so there is no certificate to check.',
+  other: 'Checking the server certificate comes in a later release.',
+}
+const SWITCH_TRACKS = {
+  on: 'border-ink-500 bg-ink-500 after:right-px after:bg-ink-100',
+  off: 'border-ink-400 bg-ink-800 after:left-px after:bg-ink-400',
+}
+// Desktop cells only. On phones each row is a two-line flex box with its own padding.
+const LIBRARY_HEAD = 'text-left text-xs font-semibold text-ink-400 tablet:text-pill'
+const LIBRARY_CELL =
+  'whitespace-nowrap tablet:border-b tablet:border-ink-800 tablet:px-2 tablet:py-1.5 tablet:first:pl-3.5 tablet:last:pr-3.5'
+// Items, sync, and last scan share the second line of a phone row.
+const LIBRARY_DETAIL = 'max-tablet:order-2 max-tablet:mt-0.5 max-tablet:text-xs'
+
+interface LaterZoneProps {
+  kind: ServerKind
+  configured: boolean
+  /** The saved URL, for the TLS check row. */
+  url?: string | null
+}
+
+/**
+ * v9's dashed box of sample data, showing where sync and health will go. Nothing in it takes focus or responds, so
+ * it can't be mistaken for settings that save.
+ */
+export function LaterZone({ kind, configured, url = null }: LaterZoneProps) {
+  const ids = { sync: useId(), interval: useId() }
+  const sample = LATER_SAMPLES[kind]
   return (
     <fieldset
       disabled
       aria-disabled="true"
-      aria-labelledby={titleId}
-      className="min-w-0 cursor-not-allowed border-t border-dashed border-ink-700 opacity-55 select-none"
+      aria-label="Coming later"
+      className="m-3.5 min-w-0 rounded-md border border-dashed border-ink-500"
     >
-      <SectionTitle id={titleId}>
-        Sync <LaterTag />
-      </SectionTitle>
-      <div className="px-3.5 pt-1 pb-2.5">
+      <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 px-3.5 py-2 text-ink-400 ${SMALL_TEXT}`}>
+        <LaterTag label="Coming later" />
+        Sample data. These controls don't work yet.
+      </p>
+      <div className="px-3.5 pb-1.5">
         <div className={ROW}>
-          <span className={ROW_LABEL}>Sync</span>
-          <span className="flex items-center gap-2.5 tablet:pt-2">
+          <span id={ids.sync} className={ROW_LABEL}>
+            Sync
+          </span>
+          <div className="flex min-h-touch flex-wrap items-center gap-2 tablet:min-h-control">
+            {/* No tabindex, so the preview switch never takes a tab stop. */}
             <span
               role="switch"
-              aria-checked="false"
+              aria-checked={sample.syncOn}
               aria-disabled="true"
-              aria-label={`Sync watch history from ${SERVER_NAMES[kind]}`}
-              className="relative h-5 w-9 flex-none rounded-full border border-ink-500 bg-ink-800 before:absolute before:top-0.5 before:left-0.5 before:size-3.5 before:rounded-full before:bg-ink-400"
-            />
-            <span className="text-ink-400">Off</span>
-          </span>
+              aria-labelledby={ids.sync}
+              className="flex cursor-not-allowed items-center gap-2 font-semibold opacity-55"
+            >
+              <span
+                className={`relative h-4.5 w-8.5 flex-none rounded-full border after:absolute after:top-px after:size-3.5 after:rounded-full ${SWITCH_TRACKS[sample.syncOn ? 'on' : 'off']}`}
+              />
+              {sample.syncOn ? 'On' : 'Off'}
+            </span>
+            <label htmlFor={ids.interval} className="sr-only">
+              Sync interval
+            </label>
+            <select
+              id={ids.interval}
+              defaultValue={sample.interval}
+              className="h-touch rounded-md border border-ink-500 bg-ink-950 px-3.5 text-base text-ink-100 disabled:cursor-not-allowed disabled:opacity-55 tablet:h-control"
+            >
+              {SYNC_INTERVALS.map((interval) => (
+                <option key={interval}>{interval}</option>
+              ))}
+            </select>
+          </div>
         </div>
-        <dl className={ROW}>
-          <dt className={ROW_LABEL}>Stats</dt>
-          <dd className="flex flex-wrap gap-x-4 gap-y-1 text-ink-400 tablet:pt-2">
-            {LATER_STATS.map((stat) => (
-              <span key={stat}>
-                {stat} <span className="font-semibold text-ink-100">—</span>
-              </span>
-            ))}
-          </dd>
-        </dl>
+        {sample.checksTls && (
+          <div className={ROW}>
+            <span className={ROW_LABEL}>TLS check</span>
+            <p className={`text-ink-400 tablet:pt-2 ${SMALL_TEXT}`}>
+              {url && PLAIN_HTTP.test(url) ? TLS_NOTES.plainHttp : TLS_NOTES.other}
+            </p>
+          </div>
+        )}
       </div>
+      {configured ? (
+        <HealthAndLibraries sample={sample} />
+      ) : (
+        <p className="mx-3.5 mb-3 rounded-md border border-dashed border-ink-500 p-3.5 text-center text-ink-400">
+          Library information will become available in a future update.
+        </p>
+      )}
+      {configured && sample.footnote && (
+        <p className="flex items-start gap-1.5 border-t border-dashed border-ink-700 px-3.5 py-2.5 text-ink-400">
+          <Icon name="users" className="mt-0.5 size-3.75" />
+          {sample.footnote}
+        </p>
+      )}
     </fieldset>
+  )
+}
+
+/** v9 shows this as an open disclosure. It renders open and static here, so it adds no toggle to the tab order. */
+function HealthAndLibraries({ sample }: { sample: ServerSample }) {
+  const included = sample.libraries.filter((library) => library.included)
+  const items = NUMBER.format(included.reduce((sum, library) => sum + library.items, 0))
+  const total = sample.libraries.length
+  const stats = [
+    { label: 'Last seen', value: sample.lastSeenAgo, unit: 'ago' },
+    { label: 'Libraries', value: String(included.length), unit: `of ${total}` },
+    { label: 'Items', value: items },
+    { label: 'Accounts', value: String(sample.accounts) },
+  ]
+
+  return (
+    <div className="border-t border-dashed border-ink-700">
+      <p className="flex min-h-touch flex-wrap items-center gap-x-2 gap-y-0.5 px-3.5 py-2.5 font-semibold tablet:min-h-0">
+        <Icon name="chevron" className="size-3.5 rotate-90 text-ink-400" />
+        Health and libraries
+        <span className={`font-normal text-ink-400 max-tablet:ml-5.5 max-tablet:basis-full tablet:ml-auto ${SMALL_TEXT}`}>
+          {included.length} of {total} libraries · {items} items
+        </span>
+      </p>
+      <SectionTitle>Health</SectionTitle>
+      {/* The gap shows the grid's color, which draws the lines between stats in both layouts. */}
+      <dl className="grid grid-cols-2 gap-px bg-ink-700 tablet:grid-cols-4">
+        {stats.map((stat) => (
+          <div key={stat.label} className="bg-ink-900 px-3.5 pt-2 pb-2.5">
+            <dt className="text-xs text-ink-400 tablet:text-pill">{stat.label}</dt>
+            <dd className="mt-0.5 text-base font-semibold text-ink-400 tabular-nums">
+              {stat.value}
+              {stat.unit && <small className="ml-1 text-xs font-normal tablet:text-pill">{stat.unit}</small>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <SectionTitle>Libraries</SectionTitle>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse">
+          <thead className="max-tablet:sr-only">
+            <tr>
+              <th scope="col" className={`${LIBRARY_CELL} ${LIBRARY_HEAD}`}>
+                Name
+              </th>
+              <th scope="col" className={`${LIBRARY_CELL} ${LIBRARY_HEAD}`}>
+                Type
+              </th>
+              <th scope="col" className={`${LIBRARY_CELL} ${LIBRARY_HEAD} tablet:text-right`}>
+                Items
+              </th>
+              <th scope="col" className={`${LIBRARY_CELL} ${LIBRARY_HEAD}`}>
+                Sync
+              </th>
+              <th scope="col" className={`${LIBRARY_CELL} ${LIBRARY_HEAD} tablet:text-right`}>
+                Last scan
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sample.libraries.map((library) => (
+              <LibraryRow key={library.name} library={library} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/** A table row on desktop. On phones, name and type, then items, sync, and last scan on a second line. */
+function LibraryRow({ library }: { library: LibrarySample }) {
+  return (
+    <tr className="max-tablet:flex max-tablet:flex-wrap max-tablet:items-center max-tablet:border-b max-tablet:border-ink-800 max-tablet:px-3.5 max-tablet:py-2 max-tablet:after:order-1 max-tablet:after:basis-full">
+      <td className={`${LIBRARY_CELL} max-tablet:min-w-0 max-tablet:flex-1 max-tablet:font-medium max-tablet:whitespace-normal`}>
+        {library.name}
+      </td>
+      <td className={LIBRARY_CELL}>
+        <span className="rounded-sm border border-ink-700 bg-ink-800 px-1.5 py-px text-xs text-ink-400 tablet:text-section">
+          {library.type}
+        </span>
+      </td>
+      <td className={`${LIBRARY_CELL} ${LIBRARY_DETAIL} tabular-nums max-tablet:text-ink-400 tablet:text-right`}>
+        {NUMBER.format(library.items)}
+        <span className="tablet:hidden"> items</span>
+      </td>
+      <td
+        className={`${LIBRARY_CELL} ${LIBRARY_DETAIL} max-tablet:flex max-tablet:items-center max-tablet:before:mx-2 max-tablet:before:size-0.75 max-tablet:before:flex-none max-tablet:before:rounded-full max-tablet:before:bg-ink-400`}
+      >
+        <span className={`inline-flex items-center gap-1.5 ${library.included ? '' : 'text-ink-400'}`}>
+          <Icon name={library.included ? 'check' : 'minus'} className="size-3.5" />
+          {library.included ? 'Included' : 'Excluded'}
+        </span>
+      </td>
+      <td className={`${LIBRARY_CELL} ${LIBRARY_DETAIL} text-ink-400 max-tablet:ml-auto max-tablet:pl-2 tablet:text-right`}>
+        {library.scannedAgo ? (
+          <>
+            <span className="tablet:hidden">Scanned </span>
+            {library.scannedAgo} ago
+          </>
+        ) : (
+          'Not scanned'
+        )}
+      </td>
+    </tr>
   )
 }
 

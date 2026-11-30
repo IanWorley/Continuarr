@@ -13,7 +13,7 @@ import {
 } from '../auth/formParts.tsx'
 import { Icon } from '../shell/Icon.tsx'
 import { LaterTag } from '../shell/LaterTag.tsx'
-import { CardHead, ComingLater, FieldRow, Pill, ROW, ROW_LABEL, SectionTitle, SMALL_TEXT, type PillTone } from './cardParts.tsx'
+import { CardHead, FieldRow, LaterZone, Pill, ROW, ROW_LABEL, SectionTitle, SMALL_TEXT, type PillTone } from './cardParts.tsx'
 import { focusOnMount } from './focus.ts'
 import { plexConnectionQuery } from './servers.ts'
 
@@ -184,8 +184,7 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
           </select>
         </FieldRow>
       </div>
-      <ComingLater kind="plex" />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t border-ink-700 bg-ink-850 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-ink-700 bg-ink-850 px-3.5 py-2.5">
         {outcome === 'confirming' || outcome === 'unlinking' ? (
           <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
             <p id={ids.confirm} className={`min-w-0 flex-[1_1_14rem] ${SMALL_TEXT}`}>
@@ -263,6 +262,7 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
           </>
         )}
       </div>
+      <LaterZone kind="plex" configured={state !== 'notLinked'} />
     </>
   )
 }

@@ -16,9 +16,10 @@ import {
 } from '../auth/formParts.tsx'
 import { Icon, type IconName } from '../shell/Icon.tsx'
 import {
+  CardFooter,
   CardHead,
-  ComingLater,
   FieldRow,
+  LaterZone,
   Pill,
   ROW,
   ROW_LABEL,
@@ -27,7 +28,7 @@ import {
   type PillTone,
 } from './cardParts.tsx'
 import { checkApiKey, checkUrl } from './jellyfinChecks.ts'
-import { jellyfinConnectionQuery, type CardHandle } from './servers.ts'
+import { isJellyfinConfigured, jellyfinConnectionQuery, type CardHandle } from './servers.ts'
 
 const HTTP_BAD_REQUEST = 400
 
@@ -336,23 +337,24 @@ function JellyfinForm({ ref, titleId, saved }: JellyfinFormProps) {
             />
           </FieldRow>
         </div>
-        <ComingLater kind="jellyfin" />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t border-ink-700 bg-ink-850 px-3.5 py-2.5">
-          <output className={SMALL_TEXT}>
-            {outcome?.kind === 'saved' ? (
-              <p key={outcomeSerial} className="flex items-center gap-1.5 font-semibold text-ok">
-                <Icon name="check" className="size-3.75" />
-                Saved. Continuarr uses this from now on.
-              </p>
-            ) : (
-              note && (
-                <p key={outcomeSerial} className="text-ink-400">
-                  {note}
+        <CardFooter
+          notes={
+            <output>
+              {outcome?.kind === 'saved' ? (
+                <p key={outcomeSerial} className="flex items-center gap-1.5 font-semibold text-ok">
+                  <Icon name="check" className="size-3.75" />
+                  Saved. Continuarr uses this from now on.
                 </p>
-              )
-            )}
-          </output>
-          <div className="flex w-full tablet:ml-auto tablet:w-auto">
+              ) : (
+                note && (
+                  <p key={outcomeSerial} className="text-ink-400">
+                    {note}
+                  </p>
+                )
+              )}
+            </output>
+          }
+          save={
             <button
               type="submit"
               aria-disabled={saving}
@@ -361,9 +363,10 @@ function JellyfinForm({ ref, titleId, saved }: JellyfinFormProps) {
               {saving ? <Spinner /> : <Icon name="save" className="size-3.75" />}
               {saving ? 'Saving…' : 'Save'}
             </button>
-          </div>
-        </div>
+          }
+        />
       </form>
+      <LaterZone kind="jellyfin" configured={isJellyfinConfigured(saved)} url={saved.url ?? null} />
     </>
   )
 }
