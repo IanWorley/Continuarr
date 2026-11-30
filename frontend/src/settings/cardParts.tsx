@@ -140,7 +140,7 @@ interface LaterZoneProps {
 }
 
 /**
- * v9's dashed box of sample data, showing where sync and health will go. Nothing in it takes focus or responds, so
+ * v9's dashed box of sample data, showing where sync and health will go. Nothing in it takes a Tab stop or accepts input, so
  * it can't be mistaken for settings that save.
  */
 export function LaterZone({ kind, configured, url = null }: LaterZoneProps) {
