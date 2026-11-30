@@ -96,6 +96,14 @@ it('warns that an expired link has paused syncing', async () => {
   expect(await screen.findByText('The plex.tv sign-in expired.')).toBeDefined()
 })
 
+it('points a seeded connection whose token is gone at the env var, not plex.tv', async () => {
+  stubBackend({ ...EXPIRED, source: 'ENVIRONMENT' })
+  openCard()
+
+  expect(await screen.findByText('The Plex token from CONTINUARR_PLEX_TOKEN is gone.')).toBeDefined()
+  expect(screen.queryByText('The plex.tv sign-in expired.')).toBeNull()
+})
+
 it('asks before it unlinks, and Cancel sends nothing', async () => {
   stubBackend(LINKED)
   openCard()

@@ -44,6 +44,11 @@ const SEEDED_META = (
     TOKEN
   </>
 )
+// A seeded connection never went through plex.tv, so v9's expired-sign-in banner would point the admin the wrong way.
+const SEEDED_EXPIRED_BANNER = {
+  title: 'The Plex token from CONTINUARR_PLEX_TOKEN is gone.',
+  body: 'Set CONTINUARR_PLEX_TOKEN again and restart Continuarr to read from Plex.',
+}
 const SERVER_LATER = 'Choosing a server comes with plex.tv linking.'
 const ACCOUNT_HELP = 'Plex signs in through plex.tv, so there is no key to paste. Continuarr never shows the Plex token.'
 
@@ -163,6 +168,7 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
   const state = linkState(saved)
   const view = LINK_VIEWS[state]
   const seeded = saved.source === 'ENVIRONMENT'
+  const banner = view.banner && seeded ? SEEDED_EXPIRED_BANNER : view.banner
   const confirming = outcome === 'confirming' || outcome === 'unlinking'
 
   async function unlink() {
@@ -191,10 +197,10 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
         pill={<Pill tone={view.pill.tone}>{view.pill.text}</Pill>}
       />
       <div aria-live="polite">
-        {view.banner && (
+        {banner && (
           <div className="mx-3.5 mt-2.5">
-            <Banner tone="warn" title={view.banner.title}>
-              {view.banner.body}
+            <Banner tone="warn" title={banner.title}>
+              {banner.body}
             </Banner>
           </div>
         )}
