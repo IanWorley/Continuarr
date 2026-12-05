@@ -10,7 +10,7 @@ The Media servers page has a Jellyfin card for the server URL and API key. The k
 - `card-stored` shows the saved URL and `A key is saved` after a reload, with the key field empty.
 - `card-unsaved` shows `Unsaved changes` and `Saved: <old URL>` while the URL differs from what is saved.
 - `card-unchanged` shows `No changes to save.` when Save has nothing new to send.
-- `card-save-failed` keeps the entries and shows `Couldn't save your settings.` when the save fails, with `Last save failed. The saved settings still apply.` in the header.
+- `card-save-failed` keeps the entries and shows `Couldn't save your settings.` when the save fails. The header says `Last save failed.`, and adds `The saved settings still apply.` once a URL is saved.
 - `card-load-failed` shows `Couldn't load settings.` and the `Unknown` pill, and `Retry` loads again.
 - `card-layout` uses 36px controls with labels in a 128px column on desktop, and 44px controls with labels above the fields at 720px and below. On phones the footer row holds `Test` and its `Later` tag, then a `Save` that grows to fill the rest.
 

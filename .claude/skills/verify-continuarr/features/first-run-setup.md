@@ -6,7 +6,7 @@ A new install has no admin. Every page sends the visitor to `/setup`, where the 
 
 - `setup-redirect` sends `/` and `/login` to `/setup` while no admin exists.
 - `setup-wrong-token` rejects a token that does not match the logged one.
-- `setup-invalid-account` rejects a blank username, or a password outside 8 to 72 characters, with `Enter a username, and a password of 8 to 72 characters.` and marks the account fields `[invalid]`.
+- `setup-invalid-account` rejects a username of only spaces, or a password over 72 bytes, with `Enter a username, and a password of 8 to 72 characters.` and marks the account fields `[invalid]`. A password under 8 characters never reaches the server, because the browser's own length check stops the submit first.
 - `setup-password-mismatch` rejects a confirmation that differs from the password, before anything is sent.
 - `setup-create` creates the admin and moves to `/login`.
 - `setup-closed` sends `/setup` to `/login` once an admin exists.

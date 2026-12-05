@@ -132,6 +132,8 @@ await runJourney(async ({ page, step, record }) => {
   await page.unroute(`**${PLEX_PATH}`)
   await page.getByRole('button', { name: 'Try again' }).click()
   await page.getByText("Couldn't reload settings.").waitFor({ state: 'hidden' })
+  // The banner hides as soon as the retry starts. A reload that lands later remounts the card and drops an open confirm.
+  await page.getByRole('button', { name: 'Reload server settings', disabled: false }).waitFor()
 
   await plex.getByRole('button', { name: 'Unlink' }).click()
   await plex.getByText('Unlink Plex?').waitFor()
