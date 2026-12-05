@@ -37,7 +37,15 @@ await runJourney(async ({ page, step, record }) => {
   assert.match(page.url(), /\/setup$/, 'a wrong token keeps the visitor on /setup')
   await step('wrong-token-rejected')
 
+  // Spaces pass the field's required check, so the server's 400 is what the page shows.
   await token.fill(setupToken)
+  await username.fill('   ')
+  await createAdmin.click()
+  await page.getByText('Enter a username, and a password of 8 to 72 characters.').waitFor()
+  assert.equal(await username.getAttribute('aria-invalid'), 'true', 'an invalid account marks the username field')
+  await step('invalid-account-rejected')
+
+  await username.fill(ADMIN_USERNAME)
   await confirm.fill(`${password}-typo`)
   await createAdmin.click()
   await page.getByText("The passwords don't match.").waitFor()

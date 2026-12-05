@@ -8,6 +8,7 @@ const PLEX_PATH = '/api/v1/plex/connection'
 const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }
 const TOUCH_TARGET = 44
+const HTTP_INTERNAL_SERVER_ERROR = 500
 const PHONE_TOOLBAR_INSET = 8
 const TYPED_URL = 'http://jellyfin.verify.local:8096'
 const NOTHING_SAVED = { url: null, source: null, tokenState: 'NONE' }
@@ -117,10 +118,36 @@ await runJourney(async ({ page, step, record }) => {
   const expired = await readPlex()
   await step('desktop-plex-expired-token-cleared-by-sql')
 
+  await runSql("UPDATE plex_connection SET source = 'ENVIRONMENT'")
+  await reload.click()
+  await plex.getByText('The Plex token from CONTINUARR_PLEX_TOKEN is gone.').waitFor()
+  await plex.getByText('Token missing', { exact: true }).waitFor()
+  await step('desktop-plex-seeded-no-token-set-by-sql')
+
+  await page.route(`**${PLEX_PATH}`, (route) => route.fulfill({ status: HTTP_INTERNAL_SERVER_ERROR }))
+  await reload.click()
+  await page.getByText("Couldn't reload settings.").waitFor()
+  await plex.getByText('Token missing', { exact: true }).waitFor()
+  await step('desktop-reload-failed-stubbed-500')
+  await page.unroute(`**${PLEX_PATH}`)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByText("Couldn't reload settings.").waitFor({ state: 'hidden' })
+  // The banner hides as soon as the retry starts. A reload that lands later remounts the card and drops an open confirm.
+  await page.getByRole('button', { name: 'Reload server settings', disabled: false }).waitFor()
+
   await plex.getByRole('button', { name: 'Unlink' }).click()
   await plex.getByText('Unlink Plex?').waitFor()
+  await plex.getByText('It comes back on the next start while the env vars are set.', { exact: false }).waitFor()
   await step('desktop-unlink-asks')
+  await page.route(`**${PLEX_PATH}`, (route) =>
+    route.request().method() === 'DELETE' ? route.fulfill({ status: HTTP_INTERNAL_SERVER_ERROR }) : route.continue(),
+  )
   await plex.getByRole('button', { name: 'Unlink' }).click()
+  await plex.getByText("Couldn't unlink Plex.").waitFor()
+  assert.equal((await readPlex()).body.url, plexUrl, 'a failed unlink keeps the saved connection')
+  await step('desktop-unlink-failed-stubbed-500')
+  await page.unroute(`**${PLEX_PATH}`)
+  await plex.getByRole('button', { name: 'Try again' }).click()
   await plex.getByText('Unlinked. Continuarr no longer reads from this server.').waitFor()
   await plex.getByText('Not linked', { exact: true }).waitFor()
   const unlinked = await readPlex()
@@ -137,6 +164,15 @@ await runJourney(async ({ page, step, record }) => {
   )
   await step('desktop-empty')
   await page.keyboard.press('Escape')
+
+  await page.route(`**${PLEX_PATH}`, (route) => route.fulfill({ status: HTTP_INTERNAL_SERVER_ERROR }))
+  await page.reload()
+  await plex.getByText("Couldn't load settings.").waitFor()
+  await plex.getByText('Unknown', { exact: true }).waitFor()
+  await step('desktop-plex-load-failed-stubbed-500')
+  await page.unroute(`**${PLEX_PATH}`)
+  await plex.getByRole('button', { name: 'Retry' }).click()
+  await page.getByText("Couldn't load settings.").waitFor({ state: 'hidden' })
 
   const anonymousUnlink = await fetch(`${BACKEND_URL}${PLEX_PATH}`, { method: 'DELETE' })
   assert.ok(anonymousUnlink.status >= 400, 'Unlink without a session is refused')

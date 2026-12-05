@@ -7,7 +7,7 @@ The signed-in admin saves the Jellyfin server's URL and API key with `PUT /api/v
 - `jellyfin-needs-session` answers `401` to `GET` without a session.
 - `jellyfin-empty` answers `{"url":null,"apiKeyState":"NONE"}` before a save.
 - `jellyfin-csrf` rejects a `PUT` without the CSRF header with `403`.
-- `jellyfin-invalid` answers `400` with `invalidFields`, such as `["URL"]` or `["API_KEY"]`.
+- `jellyfin-invalid` answers `400` with `invalidFields`, such as `["URL"]` or `["API_KEY"]`. A body that doesn't parse, an unknown field, or a value that isn't a string answers `400` with no body.
 - `jellyfin-saved` answers `204` to a valid `PUT`, and `GET` then returns the URL with `"apiKeyState":"STORED"` and no key.
 - `jellyfin-patch` answers `204` to a `PATCH` that sends only `url`, and the saved key still answers `MATCH`. A first `PATCH` without `url` and `apiKey`, or one that moves the URL from `https` to `http` without `apiKey`, answers `400` naming the missing field.
 - `jellyfin-key-hidden` keeps the key out of every response and out of the backend log.
@@ -17,7 +17,8 @@ The signed-in admin saves the Jellyfin server's URL and API key with `PUT /api/v
 
 ## How to get to it (user POV)
 
-- There is no UI for it yet. Call the backend on `http://localhost:8080` with `curl`, as a script or an API client would.
+- The [Jellyfin card](./jellyfin-card.md) on Settings › Media servers reads and saves this connection with `GET` and `PUT`.
+- `PATCH` and the match endpoint have no UI. Call the backend on `http://localhost:8080` with `curl` or `control.sh request`, as a script or an API client would.
 
 ## Driving it with control.sh
 
@@ -25,7 +26,7 @@ Preconditions:
 
 - `control.sh drive first-run-setup` passed earlier in this launch, so `$RUN_DIR/admin-credentials.json` holds the admin.
 
-- **Journey.** Run `control.sh drive jellyfin-connection`. It signs in through the UI, then calls the API with the browser's session. It checks `jellyfin-empty`, `jellyfin-invalid`, `jellyfin-saved`, `jellyfin-patch`, `jellyfin-key-hidden`, every `jellyfin-match` case, and the `401` and `403` refusals of a match. It writes `jellyfin-connection.json`, `jellyfin-connection-patch.json`, and `jellyfin-api-key-match.json`. It ends by clearing the saved key in this run's Postgres container with `docker exec ... psql` and checks `jellyfin-key-cleared`, so drive it last in a launch.
+- **Journey.** Run `control.sh drive jellyfin-connection`. It signs in through the UI, then calls the API with the browser's session. It checks `jellyfin-empty`, a first `PATCH`, an unknown field, `jellyfin-invalid`, `jellyfin-saved`, `jellyfin-patch`, `jellyfin-key-hidden`, every `jellyfin-match` case, and the `401` and `403` refusals of a match. It writes `jellyfin-connection.json`, `jellyfin-connection-patch.json`, and `jellyfin-api-key-match.json`. It ends by clearing the saved key in this run's Postgres container with `docker exec ... psql` and checks `jellyfin-key-cleared`, so drive it last in a launch.
 
 To drive the same paths by hand, run these from a scratch directory. `RUN_DIR` is `~/.local/state/continuarr-verify/run`, or `$CONTINUARR_VERIFY_HOME/run`.
 
