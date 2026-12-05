@@ -42,5 +42,6 @@ To drive the same paths by hand, run these from a scratch directory. `RUN_DIR` i
 - Use a placeholder API key, never a real one. Nothing checks it against a Jellyfin server.
 - Only a database upgrade leaves a URL without a key, and each launch starts with an empty database, so the journey reaches `jellyfin-key-cleared` by clearing the key with `psql`.
 - The journey makes a new API key for each run and never writes it to the evidence.
+- It needs nothing saved, and `jellyfin-card` saves a connection, so don't drive them in the same launch. Relaunch between them.
 - Without a saved connection, the backend log has a `Jellyfin connection check failed: Jellyfin connection not configured` warning at startup. That is expected on every launch.
 - Keep `cookies.txt` in the scratch directory and delete it afterward. It holds a session cookie once you sign in.
