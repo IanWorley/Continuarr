@@ -37,4 +37,5 @@ Preconditions:
 
 - The URL changes to `/` before the shell checks the session, so for a moment `/` still shows the login form. The URL alone does not prove sign-in. Wait for the `Sign out` button.
 - Without an admin, `/login` sends the visitor to `/setup`. A `sign-in` run on a fresh launch fails with `No admin recorded for this run`.
+- When the backend can't be reached or answers an error other than `401`, the form shows `Couldn't reach Continuarr. Try again in a moment.` and leaves the fields unmarked. A running launch can't produce that, so no step drives it.
 - Cookies ignore the port, so the session from `5173` also authenticates requests to `8080`. The probe depends on that.

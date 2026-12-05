@@ -28,7 +28,7 @@ NAMED_PATH_PATTERN = re.compile(r"`(?:[A-Z]+ )?(/[^`\s?]*)")
 # Security endpoints springdoc doesn't list, since Spring Security's filters answer them.
 FILTER_PATHS = frozenset({"/api/login", "/api/logout"})
 # Paths a feature file may name that are neither pages nor API operations.
-KNOWN_NON_ROUTES = frozenset({"/api", "/v3/api-docs", "/actuator/health"})
+KNOWN_NON_ROUTES = frozenset({"/api", "/v3/api-docs", "/actuator/health", "/index.html", "/assets/**"})
 # Feature files name placeholders such as `/api/v1/anything` to describe a whole prefix.
 PLACEHOLDER_SEGMENT = "anything"
 

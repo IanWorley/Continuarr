@@ -124,6 +124,16 @@ await runJourney(async ({ page, step, record }) => {
   const matchBeforeSave = await match({ data: { apiKey } })
   assert.deepEqual(matchBeforeSave, { status: HTTP_OK, body: { result: 'NONE' } }, 'matching with nothing saved answers NONE')
 
+  const firstPatch = await patch({ url: JELLYFIN_URL })
+  assert.deepEqual(firstPatch, { status: HTTP_BAD_REQUEST, body: { invalidFields: ['API_KEY'] } }, 'the first save needs both fields')
+  const unknownFieldResponse = await api.put(`${FRONTEND_URL}${CONNECTION_PATH}`, {
+    headers: { [CSRF_HEADER]: await csrfToken() },
+    data: { url: JELLYFIN_URL, apiKey, extra: 1 },
+  })
+  const unknownField = { status: unknownFieldResponse.status(), body: (await unknownFieldResponse.text()) || null }
+  assert.deepEqual(unknownField, { status: HTTP_BAD_REQUEST, body: null }, 'an unknown field answers 400 with no body')
+  assert.deepEqual(await read(), before, 'a refused PATCH or PUT stores nothing')
+
   const rejected = await save(INVALID_URL, invalidApiKey)
   assert.equal(rejected.status, HTTP_BAD_REQUEST)
   assert.deepEqual(rejected.body, { invalidFields: ['URL', 'API_KEY'] })
@@ -176,12 +186,14 @@ await runJourney(async ({ page, step, record }) => {
   await record('jellyfin-connection', {
     before,
     rejected,
+    unknownField,
     savedStatus: saved.status,
     after,
     keyCleared,
     apiKeyInResponsesOrBackendLog: false,
   })
   await record('jellyfin-connection-patch', {
+    firstPatch,
     moved: moved.status,
     afterMove,
     keptAfterMove: keptAfterMove.body,

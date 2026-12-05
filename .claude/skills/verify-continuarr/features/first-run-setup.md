@@ -6,6 +6,7 @@ A new install has no admin. Every page sends the visitor to `/setup`, where the 
 
 - `setup-redirect` sends `/` and `/login` to `/setup` while no admin exists.
 - `setup-wrong-token` rejects a token that does not match the logged one.
+- `setup-invalid-account` rejects a blank username, or a password outside 8 to 72 characters, with `Enter a username, and a password of 8 to 72 characters.` and marks the account fields `[invalid]`.
 - `setup-password-mismatch` rejects a confirmation that differs from the password, before anything is sent.
 - `setup-create` creates the admin and moves to `/login`.
 - `setup-closed` sends `/setup` to `/login` once an admin exists.
@@ -25,13 +26,16 @@ Preconditions:
 
 - **Redirect.** Open `/`. Run `control.sh drive first-run-setup`. Step `01-redirected-to-setup` is at `/setup` with the heading `Set up Continuarr`.
 - **Wrong token.** Fill `Setup token` with a wrong value and the other fields validly, then choose `Create admin`. Step `02-wrong-token-rejected` shows `That setup token doesn't match.`, and the `Setup token` textbox is `[invalid]`.
-- **Mismatch.** Fill the real token and a different `Confirm password`. Step `03-password-mismatch-caught` shows `The passwords don't match.`
-- **Create.** Fix the confirmation and choose `Create admin`. Step `04-admin-created` is at `/login` with the heading `Sign in`.
+- **Invalid account.** Fill the real token and a username of only spaces, which passes the field's own check. Step `03-invalid-account-rejected` shows `Enter a username, and a password of 8 to 72 characters.`, and the `Username` textbox is `[invalid]`.
+- **Mismatch.** Fill a valid username and a different `Confirm password`. Step `04-password-mismatch-caught` shows `The passwords don't match.`
+- **Create.** Fix the confirmation and choose `Create admin`. Step `05-admin-created` is at `/login` with the heading `Sign in`.
 - **Side effect.** `setup-status-after.json` holds `{"required": false}`, read from `GET /api/setup` on the backend.
-- **Closed.** Open `/setup` again. Step `05-setup-page-closed` is at `/login`.
+- **Closed.** Open `/setup` again. Step `06-setup-page-closed` is at `/login`.
 
 ## Gotchas
 
 - The setup token changes on every launch. `control.sh token` reads the current one from the launch's backend log. It keeps printing that token after the admin exists, but `POST /api/setup` answers `409` by then.
 - The journey stores the admin's random password in the run state for the journeys that sign in. The ARIA snapshots show it in plain text. It belongs to a throwaway database, so never point a journey at a real install.
+- The server checks the token before the account, so a wrong token always shows the wrong-token message.
+- When the backend can't be reached, the page shows `Couldn't reach Continuarr. Try again in a moment.` A running launch can't produce that, so no step drives it.
 - A wrong token and a missing CSRF header both answer `403` on the API path. Check the CSRF header before you report a token bug.

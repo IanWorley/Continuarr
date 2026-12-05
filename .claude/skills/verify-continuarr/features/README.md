@@ -29,12 +29,12 @@ Every page route in `frontend/src/router.tsx` and every API path in `backend/ope
 
 ## Features
 
-- [First-run setup](./first-run-setup.md) covers the setup redirect, token and password errors, admin creation, and the closed setup page.
+- [First-run setup](./first-run-setup.md) covers the setup redirect, token, account, and password errors, admin creation, and the closed setup page.
 - [Sign in](./sign-in.md) covers the login page, rejected credentials, the signed-in shell, sign-out, and the redirect from `/` without a session.
 - [App shell](./app-shell.md) covers the signed-in header, the icon rail, the navigation drawer, and the phone layout.
 - [Header search](./header-search.md) covers the header search field, the phone search row, and its close paths.
 - [Access control](./access-control.md) covers which endpoints answer without a session, and the CSRF requirement on state-changing calls.
 - [Jellyfin connection](./jellyfin-connection.md) covers saving the Jellyfin URL and API key through the API, its validation, and reading back the URL and the key's state without the key.
 - [Jellyfin card](./jellyfin-card.md) covers the Media servers page's Jellyfin card: the key state, the field checks, saving, and the failure states at desktop and phone widths.
-- [Plex connection](./plex-connection.md) covers seeding the Plex connection from env vars and reading it back through the API without the token.
-- [Media servers page](./media-servers.md) covers Add server, Reload and its discard prompt, the Plex card's states and Unlink, and the Coming later zone and Test connection on each card.
+- [Plex connection](./plex-connection.md) covers seeding the Plex connection from env vars, rejecting a bad seed, and reading it back through the API without the token.
+- [Media servers page](./media-servers.md) covers Add server, Reload and its discard prompt, the Plex card's states and Unlink, their failure banners, and the Coming later zone and Test connection on each card.
