@@ -21,7 +21,7 @@ The Media servers page has a Jellyfin card for the server URL and API key. The k
 
 Preconditions:
 
-- `control.sh drive first-run-setup` passed earlier in this launch, and nothing is saved yet.
+- `control.sh drive first-run-setup` passed earlier in this launch, and nothing is saved yet. Relaunch before this journey if `jellyfin-connection` already ran.
 
 - **Journey.** Run `control.sh drive jellyfin-card`. It runs at 1440 by 900, then at 390 by 844.
 - **First run.** The journey adds the card from `Add server`. Step `01-desktop-first-run` shows the empty card. Fields and Save are 36px, and the label column is 128px wide.
@@ -34,6 +34,6 @@ Preconditions:
 
 ## Gotchas
 
-- `jellyfin-card` needs nothing saved yet. Run it before `jellyfin-connection` in a launch, or relaunch.
+- `jellyfin-card` saves a connection, and `jellyfin-connection` needs nothing saved, so they can't share a launch. Relaunch between them.
 - The card's region is named `Jellyfin`. Scope locators to it, because the header search field also sits on the page.
 - The saved key is never shown, so after a save the key field is empty by design.
