@@ -3,8 +3,6 @@ import { Link } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { Banner, DANGER_BUTTON_CLASSES, SECONDARY_BUTTON_CLASSES } from '../auth/formParts.tsx'
 import { Icon } from '../shell/Icon.tsx'
-import { LaterTag } from '../shell/LaterTag.tsx'
-import { SMALL_TEXT } from './cardParts.tsx'
 import { focusOnMount } from './focus.ts'
 import { JellyfinCard } from './JellyfinCard.tsx'
 import { PlexCard } from './PlexCard.tsx'
@@ -137,9 +135,6 @@ export function MediaServersPage() {
         <h1 className="text-2xl font-semibold">Media servers</h1>
         <p className="mt-0.5 text-ink-400">
           The servers Continuarr reads watch history from. Each card saves on its own.
-        </p>
-        <p className={`mt-2 text-ink-400 ${SMALL_TEXT}`}>
-          <LaterTag label="Coming later" /> boxes hold parts with no endpoint yet. They show where that data will go.
         </p>
         <div aria-live="polite">
           {reloadFailed && (
