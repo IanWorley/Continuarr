@@ -223,6 +223,18 @@ class PlexTvClientTest {
 	}
 
 	@Test
+	fun `an identity value that can't be a header fails naming the key, before any request`() {
+		listOf("Ian\u2019s NAS", "Continuarr\r\nX-Injected: 1").forEach { deviceName ->
+			settings.values[AppSettingKeys.PLEX_DEVICE_NAME] = deviceName
+
+			val failure = assertFailsWith<IllegalStateException> { client().createPin() }
+
+			assertContains(failure.message.orEmpty(), AppSettingKeys.PLEX_DEVICE_NAME)
+		}
+		assertEquals(0, wireMock.allServeEvents.size)
+	}
+
+	@Test
 	fun `a closed port is unreachable, and the failure never shows the device JWT`() {
 		val closedPort = ServerSocket(0).use { it.localPort }
 

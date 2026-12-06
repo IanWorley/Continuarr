@@ -45,6 +45,9 @@ private val IDENTITY_HEADERS = listOf(
 
 private val JSON = JsonMapper.builder().build()
 
+// The JDK client refuses any other header value before it sends the request.
+private val HEADER_CHARACTERS = ' '..'~'
+
 /** A plex.tv PIN. [authToken] is null until the admin approves it, and plex.tv hands it out only once. */
 data class PlexPin(val id: Long, val code: String, val expiresAt: Instant, val authToken: PlexToken?)
 
@@ -111,7 +114,10 @@ class PlexTvClient(
 		val clientId: String get() = headers.first().second
 	}
 
-	private fun identity() = Identity(IDENTITY_HEADERS.map { (header, key) -> header to appSettings.get<String>(key) })
+	private fun identity() = Identity(IDENTITY_HEADERS.map { (header, key) -> header to headerValue(key) })
+
+	private fun headerValue(key: String): String = appSettings.get<String>(key).takeIf { value -> value.all { it in HEADER_CHARACTERS } }
+		?: throw IllegalStateException("The app_settings value for $key isn't printable ASCII, so it can't be an HTTP header")
 
 	private fun baseUrl(): URI {
 		val raw = appSettings.get<String>(AppSettingKeys.PLEX_TV_BASE_URL)
