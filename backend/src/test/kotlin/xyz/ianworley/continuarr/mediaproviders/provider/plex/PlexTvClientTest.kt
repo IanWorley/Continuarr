@@ -270,6 +270,15 @@ class PlexTvClientTest {
 	}
 
 	@Test
+	fun `a PIN without an authToken field is unexpected, while an explicit null means pending`() {
+		stub(get(urlPathEqualTo("/api/v2/pins/$PIN_ID")), body = pinBody(null).replace(""""authToken":null,""", ""))
+
+		val failure = assertFailsWith<PlexTvException.UnexpectedResponse> { client().pollPin(PIN_ID) }
+
+		assertContains(failure.message.orEmpty(), "authToken")
+	}
+
+	@Test
 	fun `an error status is unexpected and names the call, never the token`() {
 		stub(get(urlPathEqualTo("/api/v2/resources")), HttpStatus.UNAUTHORIZED, """{"errors":[{"code":1001,"message":"User could not be authenticated"}]}""")
 

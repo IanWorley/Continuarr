@@ -196,7 +196,8 @@ private class Parsed(private val call: String) {
 		} catch (_: DateTimeParseException) {
 			unexpected("an expiresAt that isn't an instant")
 		}
-		val rawToken = get("authToken")?.takeUnless { it.isNull }
+		// plex.tv sends "authToken": null while the PIN waits, so only an absent field is unexpected.
+		val rawToken = (get("authToken") ?: unexpected("no authToken")).takeUnless { it.isNull }
 		val authToken = rawToken?.let { node ->
 			(if (node.isString) PlexToken.parseOrNull(node.stringValue()) else null) ?: unexpected("an authToken that isn't a token")
 		}
