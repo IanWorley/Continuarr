@@ -101,7 +101,7 @@ launch() {
 
 	echo "Starting the backend (log: $evidence_dir/backend.log)"
 	(cd "$REPO_ROOT/backend" || exit 1
-		nohup ./gradlew bootTestRun --console=plain >"$evidence_dir/backend.log" 2>&1 &
+		setsid nohup ./gradlew bootTestRun --console=plain >"$evidence_dir/backend.log" 2>&1 &
 		echo $! >"$RUN_DIR/backend-gradle.pid")
 	record_pid backend-gradle "$(read_state backend-gradle.pid)"
 	wait_for "$BACKEND_COLD_START_TIMEOUT_SECONDS" "$(read_state backend-gradle.pid)" backend backend_ready
@@ -110,7 +110,7 @@ launch() {
 
 	echo "Starting the frontend (log: $evidence_dir/frontend.log)"
 	(cd "$REPO_ROOT/frontend" || exit 1
-		nohup npm run dev -- --port "$FRONTEND_PORT" --strictPort >"$evidence_dir/frontend.log" 2>&1 &
+		setsid nohup npm run dev -- --port "$FRONTEND_PORT" --strictPort >"$evidence_dir/frontend.log" 2>&1 &
 		echo $! >"$RUN_DIR/frontend-npm.pid")
 	record_pid frontend-npm "$(read_state frontend-npm.pid)"
 	wait_for "$FRONTEND_READY_TIMEOUT_SECONDS" "$(read_state frontend-npm.pid)" frontend frontend_ready
