@@ -21,6 +21,8 @@ It needs Docker running, a JDK 17+ for Gradle, Node and npm, `curl`, `lsof`, and
 
 The instance is ready when the command prints `Ready: http://localhost:5173`. By then actuator health reports `UP` and `GET /api/setup` answers through both ports. A fresh launch has no admin. Run `control.sh token` to print its setup token. The first launch on a machine compiles the backend and pulls Postgres, so it can take minutes. Later launches take seconds.
 
+The backend and Vite start in their own session, so the instance stays up after the shell or agent turn that ran `launch` ends, until you run `cleanup`.
+
 Only one instance runs per machine, because the Vite proxy targets port `8080`. Launch refuses when port `8080` or `5173` is in use, or when an earlier or concurrent run holds the run directory. Never drive an instance that this skill did not launch.
 
 ## Doctor
