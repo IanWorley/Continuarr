@@ -14,4 +14,8 @@ class PlexConfiguration {
 	@Bean
 	fun plexEnvironmentSeed(properties: PlexSeedProperties, store: PlexConnectionStore): PlexEnvironmentSeed =
 		PlexEnvironmentSeed(properties, store)
+
+	// The key is created at bean init, after Liquibase and before the server takes requests, so no request runs without one.
+	@Bean
+	fun plexDeviceKeyStore(repository: PlexDeviceKeyRepository): PlexDeviceKeyStore = PlexDeviceKeyStore(repository)
 }
