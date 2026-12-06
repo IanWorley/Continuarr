@@ -25,7 +25,7 @@ class AppSettingsMigrationTest(
 	private fun setBaseUrl(value: String) {
 		jdbcClient.sql("UPDATE app_settings SET config_value = :value WHERE config_key = :key")
 			.param("value", value)
-			.param("key", AppSettingKeys.PLEX_TV_BASE_URL.name)
+			.param("key", AppSettingKeys.PLEX_TV_BASE_URL)
 			.update()
 	}
 
@@ -41,20 +41,17 @@ class AppSettingsMigrationTest(
 	}
 
 	@Test
-	fun `the migration seeds exactly the keys in AppSettingKeys, and each one reads`() {
-		val keys = appSettingKeys()
-
-		assertEquals(keys.map { it.name }.toSet(), configKeys())
-		keys.forEach { appSettings.get(it) }
+	fun `the migration seeds exactly the keys in AppSettingKeys`() {
+		assertEquals(appSettingKeyNames().toSet(), configKeys())
 	}
 
 	@Test
 	fun `get reads the seeded base URL, and an UPDATE takes effect without a restart`() {
-		assertEquals(URI(SEEDED_BASE_URL), appSettings.get(AppSettingKeys.PLEX_TV_BASE_URL))
+		assertEquals(URI(SEEDED_BASE_URL), appSettings.get<URI>(AppSettingKeys.PLEX_TV_BASE_URL))
 
 		setBaseUrl(EMULATOR_BASE_URL)
 
-		assertEquals(URI(EMULATOR_BASE_URL), appSettings.get(AppSettingKeys.PLEX_TV_BASE_URL))
+		assertEquals(URI(EMULATOR_BASE_URL), appSettings.get<URI>(AppSettingKeys.PLEX_TV_BASE_URL))
 	}
 
 	@Test
@@ -65,6 +62,6 @@ class AppSettingsMigrationTest(
 		liquibase.afterPropertiesSet()
 
 		assertEquals(changesets, changesetCount())
-		assertEquals(URI(EMULATOR_BASE_URL), appSettings.get(AppSettingKeys.PLEX_TV_BASE_URL))
+		assertEquals(URI(EMULATOR_BASE_URL), appSettings.get<URI>(AppSettingKeys.PLEX_TV_BASE_URL))
 	}
 }

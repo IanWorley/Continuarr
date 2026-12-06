@@ -10,11 +10,17 @@ class AppSettings(private val repository: AppSettingRepository) {
 
 	private val conversion = ApplicationConversionService.getSharedInstance()
 
-	/** Throws IllegalStateException naming the key when its row is missing or its value doesn't convert to the key's type. */
-	fun <T : Any> get(key: AppSettingKey<T>): T {
-		val row = checkNotNull(repository.findByConfigKey(key.name)) { "No app_settings row for ${key.name}" }
-		val value = runCatching { conversion.convert(row.configValue, key.type) }
-			.getOrElse { throw IllegalStateException("The app_settings value for ${key.name} doesn't convert", it) }
-		return checkNotNull(value) { "The app_settings value for ${key.name} is empty" }
+	/**
+	 * Converts the stored string for [key], a constant in [AppSettingKeys], to [T]. Throws IllegalStateException
+	 * naming the key when its row is missing or its value doesn't convert.
+	 */
+	final inline fun <reified T : Any> get(key: String): T = get(key, T::class.javaObjectType)
+
+	@PublishedApi
+	internal fun <T : Any> get(key: String, type: Class<T>): T {
+		val row = checkNotNull(repository.findByConfigKey(key)) { "No app_settings row for $key" }
+		val value = runCatching { conversion.convert(row.configValue, type) }
+			.getOrElse { throw IllegalStateException("The app_settings value for $key doesn't convert", it) }
+		return checkNotNull(value) { "The app_settings value for $key is empty" }
 	}
 }
