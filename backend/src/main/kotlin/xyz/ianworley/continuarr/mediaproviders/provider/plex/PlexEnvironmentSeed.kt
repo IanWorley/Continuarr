@@ -4,7 +4,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
 import org.springframework.boot.context.properties.ConfigurationProperties
-import xyz.ianworley.continuarr.mediaproviders.provider.jellyfin.parseBaseUrlOrNull
+import xyz.ianworley.continuarr.settings.parseBaseUrlOrNull
 import java.net.URI
 
 private const val URL_VARIABLE = "CONTINUARR_PLEX_URL"

@@ -2,6 +2,7 @@ package xyz.ianworley.continuarr.mediaproviders.provider.jellyfin
 
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
+import xyz.ianworley.continuarr.settings.parseBaseUrlOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

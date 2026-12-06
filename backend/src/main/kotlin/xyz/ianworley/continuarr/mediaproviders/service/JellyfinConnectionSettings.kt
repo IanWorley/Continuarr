@@ -3,7 +3,7 @@ package xyz.ianworley.continuarr.mediaproviders.service
 import org.springframework.stereotype.Service
 import xyz.ianworley.continuarr.mediaproviders.provider.jellyfin.JellyfinApiKey
 import xyz.ianworley.continuarr.mediaproviders.provider.jellyfin.JellyfinConnectionStore
-import xyz.ianworley.continuarr.mediaproviders.provider.jellyfin.parseBaseUrlOrNull
+import xyz.ianworley.continuarr.settings.parseBaseUrlOrNull
 import java.net.URI
 
 private const val HTTPS = "https"
