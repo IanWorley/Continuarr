@@ -1,5 +1,5 @@
-// Mirrors parseBaseUrlOrNull in settings/BaseUrl.kt and JellyfinApiKey.parseOrNull in JellyfinConnection.kt,
-// so the card names what to fix before a save the server would refuse. Callers trim first; the server doesn't.
+// Mirrors parseBaseUrlOrNull and JellyfinApiKey.parseOrNull in JellyfinConnection.kt, so the card names
+// what to fix before a save the server would refuse. Callers trim first, because the server doesn't.
 
 const MAX_PORT = 65_535
 // java.net.URI's server-based host is a hostname, a dotted IPv4 address, or a bracketed IPv6 one. A hostname's

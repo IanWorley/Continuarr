@@ -2,7 +2,6 @@ package xyz.ianworley.continuarr.mediaproviders.provider.jellyfin
 
 import org.springframework.dao.DataAccessException
 import org.springframework.transaction.TransactionException
-import xyz.ianworley.continuarr.settings.parseBaseUrlOrNull
 import java.net.URI
 
 private const val SINGLE_ROW_ID: Short = 1

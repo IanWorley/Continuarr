@@ -1,4 +1,6 @@
 package xyz.ianworley.continuarr.settings
 
-/** A key in app_settings. [parse] throws on a value it rejects. */
-class AppSettingKey<T>(val name: String, val parse: (String) -> T, val format: (T) -> String)
+/** A key in app_settings. [AppSettings.get] converts the stored string to [type]. */
+class AppSettingKey<T : Any>(val name: String, val type: Class<T>)
+
+inline fun <reified T : Any> appSettingKey(name: String) = AppSettingKey(name, T::class.javaObjectType)

@@ -6,5 +6,5 @@ import org.springframework.modulith.PackageInfo
 // Other modules see only this package: MediaServer and the shared model. Inside, calls flow
 // controller → service → provider → this package.
 @PackageInfo
-@ApplicationModule(allowedDependencies = ["settings"])
+@ApplicationModule(allowedDependencies = [])
 private class MediaProvidersModule
