@@ -9,7 +9,6 @@ import kotlin.test.assertTrue
 private const val MAIN_SOURCES = "src/main/kotlin"
 private const val KEYS_FILE = "AppSettingKeys.kt"
 
-/** Every AppSettingKey constant in AppSettingKeys, read by reflection so a new key needs no second list. */
 fun appSettingKeys(): List<AppSettingKey<*>> =
 	AppSettingKeys::class.memberProperties.mapNotNull { it.get(AppSettingKeys) as? AppSettingKey<*> }
 

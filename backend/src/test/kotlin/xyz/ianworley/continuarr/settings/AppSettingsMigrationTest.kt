@@ -23,7 +23,6 @@ class AppSettingsMigrationTest(
 ) {
 
 	private fun setBaseUrl(value: String) {
-		// The emulator override from #253, written as an admin would run it.
 		jdbcClient.sql("UPDATE app_settings SET config_value = :value WHERE config_key = :key")
 			.param("value", value)
 			.param("key", AppSettingKeys.PLEX_TV_BASE_URL.name)

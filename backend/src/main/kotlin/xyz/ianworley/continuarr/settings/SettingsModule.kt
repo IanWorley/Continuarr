@@ -3,7 +3,7 @@ package xyz.ianworley.continuarr.settings
 import org.springframework.modulith.ApplicationModule
 import org.springframework.modulith.PackageInfo
 
-// Any module may read settings through AppSettings and AppSettingKeys. The table stays behind settings.store.
+// Other modules see AppSettings, the keys and their converters, and parseBaseUrlOrNull. The table stays in settings.store.
 @PackageInfo
 @ApplicationModule(allowedDependencies = [])
 private class SettingsModule
