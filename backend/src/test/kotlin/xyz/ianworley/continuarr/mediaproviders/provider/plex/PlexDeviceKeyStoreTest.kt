@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import xyz.ianworley.continuarr.TestcontainersConfiguration
+import java.io.PrintWriter
+import java.io.StringWriter
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
@@ -39,6 +41,9 @@ private const val TABLE = "plex_device_key"
 private const val ED25519_KEY_BYTES = 32
 private const val JWT_PARTS = 3
 private const val HASH_PREFIX_CHARS = 12
+
+// Every Ed25519 private key in PKCS#8 base64 starts with this fixed DER header.
+private const val ED25519_PKCS8_PREFIX = "MC4CAQAwBQYDK2VwBCIE"
 
 // plex-mock's DEVICE_JWT_CLOCK_SKEW.
 private val CLOCK_SKEW = java.time.Duration.ofSeconds(60)
@@ -171,6 +176,22 @@ class PlexDeviceKeyStoreTest(
 			val failure = assertNotNull(startupFailure())
 
 			assertContains(rootCauseMessages(failure), "$TABLE has no row after inserting the Plex device key")
+		}
+	}
+
+	@Test
+	fun `a database error that echoes the rejected row fails startup without the private key in the error`() {
+		deleteKey()
+		jdbcClient.sql("ALTER TABLE plex_device_key ADD CONSTRAINT plex_device_key_test CHECK (length(private_key) < 5) NOT VALID").update()
+		try {
+			val failure = assertNotNull(startupFailure())
+			val trace = StringWriter().also { failure.printStackTrace(PrintWriter(it)) }.toString()
+
+			assertContains(trace, "Couldn't read or create the Plex device key in $TABLE")
+			assertContains(trace, "plex_device_key_test")
+			assertFalse(ED25519_PKCS8_PREFIX in trace)
+		} finally {
+			jdbcClient.sql("ALTER TABLE plex_device_key DROP CONSTRAINT plex_device_key_test").update()
 		}
 	}
 

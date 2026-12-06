@@ -5,6 +5,9 @@ import org.springframework.beans.factory.InitializingBean
 
 private const val TABLE = "plex_device_key"
 
+// Postgres puts every value of a rejected row in its error detail, the private key included.
+private val POSTGRES_DETAIL = Regex("""Detail:[^\]\n]*""")
+
 /**
  * The Ed25519 key Continuarr signs plex.tv requests with, in the single plex_device_key row. plex.tv knows Continuarr by
  * this key, so it is created once at startup and never replaced.
@@ -23,13 +26,28 @@ class PlexDeviceKeyStore(private val repository: PlexDeviceKeyRepository) : Init
 	 * attempt fails, so startup never continues without a key.
 	 */
 	fun ensureKey(): String {
-		val publicJwk = runCatching {
-			repository.publicJwk() ?: run {
-				val key = generatePlexDeviceKey()
-				repository.insertIfMissing(key.privateKeyPkcs8, key.publicJwk)
-				repository.publicJwk()
-			}
-		}.getOrElse { throw IllegalStateException("Couldn't read or create the Plex device key in $TABLE", it) }
+		attempt(null) { repository.publicJwk() }?.let { return it }
+		val key = attempt(null) { generatePlexDeviceKey() }
+		val publicJwk = attempt(key) {
+			repository.insertIfMissing(key.privateKeyPkcs8, key.publicJwk)
+			repository.publicJwk()
+		}
 		return checkNotNull(publicJwk) { "$TABLE has no row after inserting the Plex device key" }
+	}
+
+	private fun <T> attempt(generated: NewPlexDeviceKey?, step: () -> T): T =
+		runCatching(step).getOrElse { throw keyStoreFailure(it, generated) }
+
+	/**
+	 * The failure's messages without the database's row detail or the generated private key. It carries no cause, because
+	 * the cause's own message holds the row.
+	 */
+	private fun keyStoreFailure(failure: Throwable, generated: NewPlexDeviceKey?): IllegalStateException {
+		val messages = generateSequence(failure) { it.cause }
+			.joinToString(" <- ") { "${it.javaClass.name}: ${it.message.orEmpty().replace(POSTGRES_DETAIL, "Detail: (hidden)")}" }
+		val redacted = generated?.let { messages.replace(it.privateKeyPkcs8, "(hidden)") } ?: messages
+		return IllegalStateException("Couldn't read or create the Plex device key in $TABLE: $redacted").apply {
+			stackTrace = failure.stackTrace
+		}
 	}
 }
