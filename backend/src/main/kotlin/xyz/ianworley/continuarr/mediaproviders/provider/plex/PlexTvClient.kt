@@ -61,8 +61,8 @@ sealed class PlexTvException(message: String, cause: Throwable? = null) : Runtim
 }
 
 /**
- * Stands in for [hidden] as a cause: it keeps the class names of [hidden]'s cause chain and its stack trace, and drops
- * the messages. Spring's hold the request URL with its device JWT, and Jackson's can quote the body.
+ * Stands in for a Jackson exception as a cause: it keeps the class names of [hidden]'s cause chain and its stack trace,
+ * and drops the messages, because Jackson quotes the token it couldn't read, which can be an access token.
  */
 private class Redacted(hidden: Throwable) :
 	RuntimeException(generateSequence(hidden) { it.cause }.joinToString(" <- ") { it.javaClass.name } + " (messages hidden)") {
@@ -152,7 +152,8 @@ class PlexTvClient(
 				Parsed(call).parse(json)
 			}
 		} catch (e: ResourceAccessException) {
-			throw PlexTvException.Unreachable("Can't reach plex.tv for $call", Redacted(e))
+			// Spring names the request URL without its query, so the device JWT stays out.
+			throw PlexTvException.Unreachable("Can't reach plex.tv for $call", e)
 		}
 	}
 

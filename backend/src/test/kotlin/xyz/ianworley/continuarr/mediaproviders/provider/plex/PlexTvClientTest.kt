@@ -236,7 +236,8 @@ class PlexTvClientTest {
 
 	@Test
 	fun `a body that isn't JSON is unexpected, and the failure never quotes it`() {
-		stub(get(urlPathEqualTo("/api/v2/resources")), body = """[{"name":"plex-mock","accessToken":"$SERVER_TOKEN" garbage""")
+		// Jackson quotes the token it can't read, here the unquoted access token.
+		stub(get(urlPathEqualTo("/api/v2/resources")), body = """[{"name":"plex-mock","accessToken":$SERVER_TOKEN}]""")
 
 		val failure = assertFailsWith<PlexTvException.UnexpectedResponse> { client().resources(token(ACCOUNT_TOKEN)) }
 
