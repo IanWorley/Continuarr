@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.simple.JdbcClient
 import xyz.ianworley.continuarr.TestcontainersConfiguration
 import java.net.URI
+import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,6 +47,28 @@ class AppSettingsMigrationTest(
 	}
 
 	@Test
+	fun `every key reads as a non-blank String`() {
+		val blank = appSettingKeyNames().filter { appSettings.get<String>(it).isBlank() }
+
+		assertEquals(emptyList(), blank)
+	}
+
+	@Test
+	fun `the Plex identity keys hold their defaults and a generated client ID`() {
+		val identity = mapOf(
+			AppSettingKeys.PLEX_PRODUCT to "Continuarr",
+			AppSettingKeys.PLEX_VERSION to "0.0.1-SNAPSHOT",
+			AppSettingKeys.PLEX_PLATFORM to "Linux",
+			AppSettingKeys.PLEX_DEVICE to "Docker",
+			AppSettingKeys.PLEX_DEVICE_NAME to "Continuarr",
+		)
+
+		assertEquals(identity, identity.mapValues { (key, _) -> appSettings.get<String>(key) })
+		val clientId = appSettings.get<String>(AppSettingKeys.PLEX_CLIENT_ID)
+		assertEquals(clientId, UUID.fromString(clientId).toString())
+	}
+
+	@Test
 	fun `get reads the seeded base URL, and an UPDATE takes effect without a restart`() {
 		assertEquals(URI(SEEDED_BASE_URL), appSettings.get<URI>(AppSettingKeys.PLEX_TV_BASE_URL))
 
@@ -55,13 +78,15 @@ class AppSettingsMigrationTest(
 	}
 
 	@Test
-	fun `a second migration run changes nothing and keeps an updated value`() {
+	fun `a second migration run changes nothing and keeps an updated value and the client ID`() {
 		setBaseUrl(EMULATOR_BASE_URL)
 		val changesets = changesetCount()
+		val clientId = appSettings.get<String>(AppSettingKeys.PLEX_CLIENT_ID)
 
 		liquibase.afterPropertiesSet()
 
 		assertEquals(changesets, changesetCount())
 		assertEquals(URI(EMULATOR_BASE_URL), appSettings.get<URI>(AppSettingKeys.PLEX_TV_BASE_URL))
+		assertEquals(clientId, appSettings.get<String>(AppSettingKeys.PLEX_CLIENT_ID))
 	}
 }
