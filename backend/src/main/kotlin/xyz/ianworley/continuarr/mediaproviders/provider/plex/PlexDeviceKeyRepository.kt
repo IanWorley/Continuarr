@@ -27,6 +27,9 @@ interface PlexDeviceKeyRepository : Repository<PlexDeviceKeyRow, Short> {
 	@Query("SELECT public_jwk FROM plex_device_key WHERE id = 1", nativeQuery = true)
 	fun publicJwk(): String?
 
+	@Query("SELECT private_key FROM plex_device_key WHERE id = 1", nativeQuery = true)
+	fun privateKey(): String?
+
 	// ON CONFLICT keeps a key another start inserted first. JPA has no way to say it.
 	@Transactional
 	@Modifying

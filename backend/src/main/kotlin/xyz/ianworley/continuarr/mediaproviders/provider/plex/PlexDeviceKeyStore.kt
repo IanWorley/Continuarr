@@ -2,6 +2,8 @@ package xyz.ianworley.continuarr.mediaproviders.provider.plex
 
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.InitializingBean
+import java.time.Duration
+import java.time.Instant
 
 private const val TABLE = "plex_device_key"
 
@@ -34,6 +36,13 @@ class PlexDeviceKeyStore(private val repository: PlexDeviceKeyRepository) : Init
 		}
 		return checkNotNull(publicJwk) { "$TABLE has no row after inserting the Plex device key" }
 	}
+
+	/** The public JWK plex.tv registers. Startup created it, so a missing row means someone deleted it. */
+	fun publicJwk(): String = checkNotNull(repository.publicJwk()) { "$TABLE has no row" }
+
+	/** A device JWT signed with the stored key, issued at [issuedAt] and valid for [lifetime]. */
+	fun deviceJwt(clientId: String, issuedAt: Instant, lifetime: Duration): String =
+		signDeviceJwt(checkNotNull(repository.privateKey()) { "$TABLE has no row" }, publicJwk(), clientId, issuedAt, lifetime)
 
 	private fun <T> attempt(generated: NewPlexDeviceKey?, step: () -> T): T =
 		runCatching(step).getOrElse { throw keyStoreFailure(it, generated) }
