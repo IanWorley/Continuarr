@@ -8,10 +8,10 @@ description: Drive an open Continuarr pull request to merge or to a parked state
 `kcd-skills` decides each next step from the PR's state and `.github/ship-pr.json`. You do the step, then ask again. Don't decide merges yourself.
 
 ```sh
-pnpm dlx kcd-skills@1.7.0 autopilot ship-pr <number> --risk <low|medium|high> --json
+corepack pnpm dlx kcd-skills@1.7.0 autopilot ship-pr <number> --risk <low|medium|high> --json
 ```
 
-Use `pnpm dlx`. `npx` fails on this package's `devEngines`.
+Use `corepack pnpm dlx`, which needs no global pnpm because corepack ships with Node. `npx` fails on this package's `devEngines`.
 
 ## Pick the risk
 
@@ -22,7 +22,7 @@ Use the tiers in [Open a PR in `AGENTS.md`](../../../AGENTS.md#open-a-pr). When 
 1. Run the command above and do the `step` it returns: fix failing checks, answer or resolve review threads, update the branch, or mark the PR ready.
 2. Medium risk: before merge, the PR body must cite a verify-continuarr run ID and the commands that drove the change.
 3. When it returns a merge step, rerun with `--merge`. It merges only the tiers `autoMergeFor` allows. High risk parks until Ian approves.
-4. Resolve a thread you fixed with `pnpm dlx kcd-skills@1.7.0 autopilot ship-pr resolve <threadId>`.
+4. Resolve a thread you fixed with `corepack pnpm dlx kcd-skills@1.7.0 autopilot ship-pr resolve <threadId>`.
 5. Stop at `done` or `parked`. A parked PR says why in `reason`. Tell Ian.
 
 Don't poll. In T3 Code, call `watch_pull_request` and end your turn. T3 wakes you on checks, comments, or conflicts.

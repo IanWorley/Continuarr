@@ -259,7 +259,7 @@ and covers the frontend's toolchain and checks.
 ### Prerequisites
 
 - Any JDK 17+ to start Gradle, which downloads the JDK 25 toolchain the build pins
-- Node.js (current LTS, pinned in `frontend/.nvmrc`) and npm
+- Node.js (current LTS, pinned in `frontend/.nvmrc`) and npm. Its bundled corepack runs `pnpm` for the `ship-pr` skill, so no global pnpm is needed
 - Docker (Testcontainers, Compose)
 - A Plex server (admin token) and a Jellyfin server (admin API key) to point at
 
