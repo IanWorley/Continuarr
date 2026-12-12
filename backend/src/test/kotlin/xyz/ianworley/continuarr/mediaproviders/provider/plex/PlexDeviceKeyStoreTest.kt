@@ -180,7 +180,7 @@ class PlexDeviceKeyStoreTest(
 	}
 
 	@Test
-	fun `a database error that echoes the rejected row fails startup without the private key in the error`() {
+	fun `a rejected device row keeps the private key out of startup errors and logs`(output: CapturedOutput) {
 		deleteKey()
 		jdbcClient.sql("ALTER TABLE plex_device_key ADD CONSTRAINT plex_device_key_test CHECK (length(private_key) < 5) NOT VALID").update()
 		try {
@@ -190,6 +190,7 @@ class PlexDeviceKeyStoreTest(
 			assertContains(trace, "Couldn't read or create the Plex device key in $TABLE")
 			assertContains(trace, "plex_device_key_test")
 			assertFalse(ED25519_PKCS8_PREFIX in trace)
+			assertFalse(ED25519_PKCS8_PREFIX in output.all)
 		} finally {
 			jdbcClient.sql("ALTER TABLE plex_device_key DROP CONSTRAINT plex_device_key_test").update()
 		}
