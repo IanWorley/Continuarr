@@ -12,7 +12,6 @@ import {
   UNAVAILABLE_BUTTON_CLASSES,
 } from '../auth/formParts.tsx'
 import { Icon, type IconName } from '../shell/Icon.tsx'
-import { LaterTag } from '../shell/LaterTag.tsx'
 import {
   CardFooter,
   CardHead,
@@ -27,6 +26,7 @@ import {
   type PillTone,
 } from './cardParts.tsx'
 import { focusOnMount } from './focus.ts'
+import { LinkWithPlexButton } from './LinkWithPlexButton.tsx'
 import { plexConnectionQuery } from './servers.ts'
 
 const NOTHING_SAVED: PlexConnection = { url: null, source: null, tokenState: 'NONE' }
@@ -44,7 +44,6 @@ const SEEDED_META = (
     TOKEN
   </>
 )
-const SERVER_LATER = 'Choosing a server comes with plex.tv linking.'
 
 /** A saved URL with no token is a link that needs renewing, such as one saved before secrets were stored as text. */
 type LinkState = 'notLinked' | 'linked' | 'expired'
@@ -66,7 +65,6 @@ interface LinkView {
 
 const PLEX_TV_HELP = 'Plex signs in through plex.tv, so there is no key to paste. Continuarr never shows the Plex token.'
 
-// The API has no account name, server list, or sync time, so each line says only what it does know.
 const LINK_VIEWS: Record<LinkState, LinkView> = {
   notLinked: {
     pill: { tone: 'off', text: 'Not linked' },
@@ -175,7 +173,6 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
   const ids = {
     server: useId(),
     serverHelp: useId(),
-    serverLater: useId(),
     account: useId(),
     question: useId(),
     confirm: useId(),
@@ -244,21 +241,15 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
             inputId={ids.server}
             error={undefined}
             hints={
-              <>
-                <p id={ids.serverHelp} className={`text-ink-400 ${SMALL_TEXT}`}>
-                  Reached at {hostOf(saved.url)}.
-                </p>
-                <p id={ids.serverLater} className={`flex items-center gap-2 text-ink-400 ${SMALL_TEXT}`}>
-                  <LaterTag />
-                  {SERVER_LATER}
-                </p>
-              </>
+              <p id={ids.serverHelp} className={`text-ink-400 ${SMALL_TEXT}`}>
+                Reached at {hostOf(saved.url)}.
+              </p>
             }
           >
             <select
               id={ids.server}
               disabled
-              aria-describedby={`${ids.serverHelp} ${ids.serverLater}`}
+              aria-describedby={ids.serverHelp}
               className={`${COMPACT_FIELD_CLASSES} cursor-not-allowed bg-ink-850 text-ink-400`}
             >
               <option>{saved.url}</option>
@@ -316,24 +307,25 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
                   <Icon name={view.account.icon} className="mt-0.5 size-3.75" />
                   {view.account.text}
                 </p>
-                <div className="ml-auto flex flex-wrap gap-1.5">
-                  <LaterButton label={view.link.label} primary={view.link.primary} />
-                  {view.canUnlink && (
-                    <button
-                      type="button"
-                      ref={(button) => {
-                        if (button && refocusUnlink.current) {
-                          refocusUnlink.current = false
-                          button.focus()
-                        }
-                      }}
-                      aria-describedby={ids.account}
-                      onClick={() => setOutcome('confirming')}
-                      className={GHOST_BUTTON_CLASSES}
-                    >
-                      Unlink
-                    </button>
-                  )}
+                <div className="ml-auto flex min-w-0 flex-wrap gap-1.5">
+                  <LinkWithPlexButton {...view.link} onStart={() => setOutcome(undefined)}>
+                    {view.canUnlink && (
+                      <button
+                        type="button"
+                        ref={(button) => {
+                          if (button && refocusUnlink.current) {
+                            refocusUnlink.current = false
+                            button.focus()
+                          }
+                        }}
+                        aria-describedby={ids.account}
+                        onClick={() => setOutcome('confirming')}
+                        className={GHOST_BUTTON_CLASSES}
+                      >
+                        Unlink
+                      </button>
+                    )}
+                  </LinkWithPlexButton>
                 </div>
               </div>
             )}
@@ -352,7 +344,6 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
             )}
           </output>
         }
-        // Plex has nothing to save until server choice comes with plex.tv linking.
         save={
           <LaterButton label="Save" primary={!view.link.primary} className="flex-1">
             <Icon name="save" className="size-3.75" />
