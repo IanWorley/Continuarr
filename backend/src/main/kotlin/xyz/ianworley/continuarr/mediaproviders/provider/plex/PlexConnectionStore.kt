@@ -21,6 +21,10 @@ class PlexConnectionStore(private val repository: PlexConnectionRepository) {
 
 	fun tokenOrNull(row: PlexConnectionRow): PlexToken? = row.token?.let(PlexToken::parseOrNull)
 
+	fun link(url: URI, token: PlexToken) {
+		repository.save(PlexConnectionRow(SINGLE_ROW_ID, url.toString(), token.plaintext(), PlexConnectionSource.PLEX_TV))
+	}
+
 	fun seed(url: URI, token: PlexToken): PlexSeedResult {
 		if (find()?.source == PlexConnectionSource.PLEX_TV) return PlexSeedResult.KEPT_PLEX_TV_LINK
 		repository.save(PlexConnectionRow(SINGLE_ROW_ID, url.toString(), token.plaintext(), PlexConnectionSource.ENVIRONMENT))

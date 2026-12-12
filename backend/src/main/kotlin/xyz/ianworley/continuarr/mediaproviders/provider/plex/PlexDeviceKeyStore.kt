@@ -41,8 +41,18 @@ class PlexDeviceKeyStore(private val repository: PlexDeviceKeyRepository) : Init
 	fun publicJwk(): String = checkNotNull(repository.publicJwk()) { "$TABLE has no row" }
 
 	/** A device JWT signed with the stored key, issued at [issuedAt] and valid for [lifetime]. */
-	fun deviceJwt(clientId: String, issuedAt: Instant, lifetime: Duration): String =
-		signDeviceJwt(checkNotNull(repository.privateKey()) { "$TABLE has no row" }, publicJwk(), clientId, issuedAt, lifetime)
+	fun deviceJwt(clientId: String, issuedAt: Instant, lifetime: Duration, nonce: String): String =
+		signDeviceJwt(checkNotNull(repository.privateKey()) { "$TABLE has no row" }, publicJwk(), clientId, issuedAt, lifetime, nonce)
+
+	fun jwt(): PlexTvJwt? {
+		val stored = repository.storedJwt() ?: return null
+		val token = PlexToken.parseOrNull(stored.token) ?: return null
+		return PlexTvJwt(token, stored.expiresAt ?: return null)
+	}
+
+	fun saveJwt(jwt: PlexTvJwt?) {
+		check(repository.updateJwt(jwt?.token?.plaintext(), jwt?.expiresAt) == 1) { "$TABLE has no row" }
+	}
 
 	private fun <T> attempt(generated: NewPlexDeviceKey?, step: () -> T): T =
 		runCatching(step).getOrElse { throw keyStoreFailure(it, generated) }

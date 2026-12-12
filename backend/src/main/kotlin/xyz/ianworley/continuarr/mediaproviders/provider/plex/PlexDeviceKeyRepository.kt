@@ -30,6 +30,14 @@ interface PlexDeviceKeyRepository : Repository<PlexDeviceKeyRow, Short> {
 	@Query("SELECT private_key FROM plex_device_key WHERE id = 1", nativeQuery = true)
 	fun privateKey(): String?
 
+	@Query("SELECT k.plexTvJwt AS token, k.plexTvJwtExpiresAt AS expiresAt FROM PlexDeviceKeyRow k WHERE k.id = 1 AND k.plexTvJwt IS NOT NULL")
+	fun storedJwt(): StoredJwt?
+
+	@Transactional
+	@Modifying
+	@Query("UPDATE PlexDeviceKeyRow k SET k.plexTvJwt = :token, k.plexTvJwtExpiresAt = :expiresAt WHERE k.id = 1")
+	fun updateJwt(token: String?, expiresAt: Instant?): Int
+
 	// ON CONFLICT keeps a key another start inserted first. JPA has no way to say it.
 	@Transactional
 	@Modifying
@@ -38,4 +46,9 @@ interface PlexDeviceKeyRepository : Repository<PlexDeviceKeyRow, Short> {
 		nativeQuery = true,
 	)
 	fun insertIfMissing(privateKey: String, publicJwk: String): Int
+}
+
+interface StoredJwt {
+	val token: String
+	val expiresAt: Instant?
 }
