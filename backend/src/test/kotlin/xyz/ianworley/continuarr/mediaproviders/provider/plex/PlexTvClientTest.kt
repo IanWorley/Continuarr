@@ -6,7 +6,6 @@ import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
-import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
@@ -15,38 +14,21 @@ import com.github.tomakehurst.wiremock.junit5.WireMockExtension
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.springframework.http.HttpStatus
-import tools.jackson.databind.json.JsonMapper
 import xyz.ianworley.continuarr.settings.AppSettingKeys
 import xyz.ianworley.continuarr.settings.AppSettings
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.net.ServerSocket
 import java.net.URI
-import java.security.KeyFactory
-import java.security.Signature
-import java.security.spec.X509EncodedKeySpec
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
-import java.util.Base64
-import java.util.HexFormat
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 private const val CLIENT_ID = "3f2b8c1e-test-client-id"
-private const val PIN_TOKEN = "pinTokenAbc123"
 private const val SERVER_TOKEN = "serverTokenXyz789"
 private const val ACCOUNT_TOKEN = "accountTokenQrs456"
-private const val PIN_ID = 1000000L
-private const val PIN_CODE = "000000000000000000000lfls"
-private const val EXPIRES_AT = "2026-12-06T06:42:18.252786686Z"
-private const val DEVICE_JWT_LIFETIME_SECONDS = 300L
-private const val NOW = "2026-12-06T06:12:18Z"
 
 private val IDENTITY = mapOf(
 	AppSettingKeys.PLEX_CLIENT_ID to CLIENT_ID,
@@ -65,11 +47,6 @@ private val IDENTITY_HEADERS = mapOf(
 	"X-Plex-Device-Name" to "Continuarr",
 )
 
-private fun pinBody(authToken: String?) =
-	"""{"id":$PIN_ID,"code":"$PIN_CODE","product":"Continuarr","trusted":false,"clientIdentifier":"$CLIENT_ID","expiresIn":1800,""" +
-		""""createdAt":"2026-12-06T06:12:18.252786686Z","expiresAt":"$EXPIRES_AT","authToken":${authToken?.let { "\"$it\"" } ?: "null"},""" +
-		""""newRegistration":null,"location":{"code":"US"}}"""
-
 // Trimmed from plex-mock 7f6cb85's answer: one server and one player.
 private val RESOURCES_BODY = """[
 	{"name":"plex-mock","product":"Plex Media Server","clientIdentifier":"00000000-mock-0000-0000-000000000000","provides":"server",
@@ -80,17 +57,6 @@ private val RESOURCES_BODY = """[
 	 "accessToken":"playerTokenNop000","owned":true,"connections":[
 	  {"protocol":"https","address":"localhost","port":32500,"uri":"https://localhost:32500","local":true,"relay":false,"IPv6":false}]}
 ]"""
-
-/** The key store over an in-memory row, so the real signing path runs without Postgres. */
-private class InMemoryDeviceKeys : PlexDeviceKeyRepository {
-	val key = generatePlexDeviceKey()
-
-	override fun publicJwk(): String = key.publicJwk
-
-	override fun privateKey(): String = key.privateKeyPkcs8
-
-	override fun insertIfMissing(privateKey: String, publicJwk: String): Int = 0
-}
 
 private class MapAppSettings(val values: MutableMap<String, String>) : AppSettings {
 	override fun <T : Any> get(key: String, type: Class<T>): T = type.cast(checkNotNull(values[key]) { "No app_settings row for $key" })
@@ -103,14 +69,10 @@ class PlexTvClientTest {
 	@RegisterExtension
 	private val wireMock: WireMockExtension = WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build()
 
-	private val json = JsonMapper.builder().build()
-	private val keys = InMemoryDeviceKeys()
 	private val settings = MapAppSettings((IDENTITY + (AppSettingKeys.PLEX_TV_BASE_URL to "")).toMutableMap())
-	private val now = Instant.parse(NOW)
-
 	private fun client(baseUrl: String = wireMock.baseUrl()): PlexTvClient {
 		settings.values[AppSettingKeys.PLEX_TV_BASE_URL] = baseUrl
-		return PlexTvClient(settings, PlexDeviceKeyStore(keys), Clock.fixed(now, ZoneOffset.UTC))
+		return PlexTvClient(settings)
 	}
 
 	private fun stub(mapping: MappingBuilder, status: HttpStatus = HttpStatus.OK, body: String = "") {
@@ -123,54 +85,22 @@ class PlexTvClientTest {
 	}
 
 	@Test
-	fun `createPin posts a strong PIN carrying the stored public JWK and the identity headers`() {
-		stub(post(urlPathEqualTo("/api/v2/pins")), HttpStatus.CREATED, pinBody(null))
+	fun `the nonce request sends the identity headers`() {
+		stub(get(urlPathEqualTo("/api/v2/auth/nonce")), body = """{"nonce":"challenge"}""")
 
-		val pin = client().createPin()
-
-		assertEquals(PlexPin(PIN_ID, PIN_CODE, Instant.parse(EXPIRES_AT), null), pin)
-		val kid = json.readTree(keys.key.publicJwk).get("kid").stringValue()
-		wireMock.verify(
-			postRequestedFor(urlPathEqualTo("/api/v2/pins"))
-				.withQueryParam("strong", equalTo("true"))
-				.withIdentity()
-				.withHeader("Content-Type", equalTo("application/json"))
-				.withRequestBody(matchingJsonPath("$.jwk.kid", equalTo(kid)))
-				.withRequestBody(matchingJsonPath("$.jwk.kty", equalTo("OKP"))),
-		)
+		assertEquals("challenge", client().nonce())
+		wireMock.verify(getRequestedFor(urlPathEqualTo("/api/v2/auth/nonce")).withIdentity())
 	}
 
 	@Test
-	fun `pollPin sends a device JWT that the stored public key verifies, and returns the authToken`() {
-		stub(get(urlPathEqualTo("/api/v2/pins/$PIN_ID")), body = pinBody(PIN_TOKEN))
+	fun `a malformed token response never quotes the JWT or request body`() {
+		stub(post(urlPathEqualTo("/api/v2/auth/token")), body = """{"auth_token":"header.$ACCOUNT_TOKEN.signature"}""")
 
-		val pin = client().pollPin(PIN_ID)
+		val failure = assertFailsWith<PlexTvException.UnexpectedResponse> { client().token("signedChallenge") }
 
-		assertEquals(PIN_TOKEN, pin.authToken?.plaintext())
-		val request = wireMock.findAll(getRequestedFor(urlPathEqualTo("/api/v2/pins/$PIN_ID")).withIdentity()).single()
-		val (header, claims, signature) = request.queryParameter("deviceJWT").firstValue().split('.')
-		val jwk = json.readTree(keys.key.publicJwk)
-		assertEquals(mapOf("alg" to "EdDSA", "kid" to jwk.get("kid").stringValue(), "typ" to "JWT"), decode(header))
-		assertEquals(
-			mapOf("aud" to "plex.tv", "iss" to CLIENT_ID, "iat" to now.epochSecond.toString(), "exp" to (now.epochSecond + DEVICE_JWT_LIFETIME_SECONDS).toString()),
-			decode(claims),
-		)
-		val publicKey = KeyFactory.getInstance("Ed25519").generatePublic(
-			X509EncodedKeySpec(HexFormat.of().parseHex("302a300506032b6570032100") + Base64.getUrlDecoder().decode(jwk.get("x").stringValue())),
-		)
-		val verified = Signature.getInstance("Ed25519").run {
-			initVerify(publicKey)
-			update("$header.$claims".toByteArray(Charsets.US_ASCII))
-			verify(Base64.getUrlDecoder().decode(signature))
-		}
-		assertTrue(verified)
-	}
-
-	@Test
-	fun `pollPin returns a null authToken while the PIN waits for approval`() {
-		stub(get(urlPathEqualTo("/api/v2/pins/$PIN_ID")), body = pinBody(null))
-
-		assertNull(client().pollPin(PIN_ID).authToken)
+		assertFalse(ACCOUNT_TOKEN in traceOf(failure))
+		assertFalse("signedChallenge" in traceOf(failure))
+		wireMock.verify(postRequestedFor(urlPathEqualTo("/api/v2/auth/token")).withIdentity())
 	}
 
 	@Test
@@ -201,21 +131,21 @@ class PlexTvClientTest {
 
 	@Test
 	fun `every call reads the identity from app_settings again`() {
-		stub(post(urlPathEqualTo("/api/v2/pins")), HttpStatus.CREATED, pinBody(null))
+		stub(get(urlPathEqualTo("/api/v2/auth/nonce")), body = """{"nonce":"challenge"}""")
 		val client = client()
-		client.createPin()
+		client.nonce()
 
 		settings.values[AppSettingKeys.PLEX_DEVICE_NAME] = "Renamed"
-		client.createPin()
+		client.nonce()
 
-		wireMock.verify(1, postRequestedFor(urlPathEqualTo("/api/v2/pins")).withHeader("X-Plex-Device-Name", equalTo("Continuarr")))
-		wireMock.verify(1, postRequestedFor(urlPathEqualTo("/api/v2/pins")).withHeader("X-Plex-Device-Name", equalTo("Renamed")))
+		wireMock.verify(1, getRequestedFor(urlPathEqualTo("/api/v2/auth/nonce")).withHeader("X-Plex-Device-Name", equalTo("Continuarr")))
+		wireMock.verify(1, getRequestedFor(urlPathEqualTo("/api/v2/auth/nonce")).withHeader("X-Plex-Device-Name", equalTo("Renamed")))
 	}
 
 	@Test
 	fun `a schemeless or non-http base URL fails naming the key, before any request`() {
 		listOf("plex.tv", "ftp://plex.tv", "https://user@plex.tv").forEach { baseUrl ->
-			val failure = assertFailsWith<IllegalStateException> { client(baseUrl).createPin() }
+			val failure = assertFailsWith<IllegalStateException> { client(baseUrl).nonce() }
 
 			assertContains(failure.message.orEmpty(), AppSettingKeys.PLEX_TV_BASE_URL)
 		}
@@ -227,7 +157,7 @@ class PlexTvClientTest {
 		listOf("Ian\u2019s NAS", "Continuarr\r\nX-Injected: 1").forEach { deviceName ->
 			settings.values[AppSettingKeys.PLEX_DEVICE_NAME] = deviceName
 
-			val failure = assertFailsWith<IllegalStateException> { client().createPin() }
+			val failure = assertFailsWith<IllegalStateException> { client().nonce() }
 
 			assertContains(failure.message.orEmpty(), AppSettingKeys.PLEX_DEVICE_NAME)
 		}
@@ -238,12 +168,11 @@ class PlexTvClientTest {
 	fun `a closed port is unreachable, and the failure never shows the device JWT`() {
 		val closedPort = ServerSocket(0).use { it.localPort }
 
-		val failure = assertFailsWith<PlexTvException.Unreachable> { client("http://127.0.0.1:$closedPort").pollPin(PIN_ID) }
+		val failure = assertFailsWith<PlexTvException.Unreachable> { client("http://127.0.0.1:$closedPort").token("signedChallenge") }
 
-		assertContains(failure.message.orEmpty(), "GET /api/v2/pins/$PIN_ID")
+		assertContains(failure.message.orEmpty(), "POST /api/v2/auth/token")
 		val trace = traceOf(failure)
-		assertFalse("deviceJWT" in trace, trace)
-		assertFalse("eyJ" in trace, trace)
+		assertFalse("signedChallenge" in trace)
 	}
 
 	@Test
@@ -259,23 +188,11 @@ class PlexTvClientTest {
 
 	@Test
 	fun `a missing field is unexpected`() {
-		stub(get(urlPathEqualTo("/api/v2/pins/$PIN_ID")), body = pinBody(null).replace(""""code":"$PIN_CODE",""", ""))
 		stub(get(urlPathEqualTo("/api/v2/resources")), body = RESOURCES_BODY.replace(""""accessToken":"$SERVER_TOKEN",""", ""))
 
-		val pinFailure = assertFailsWith<PlexTvException.UnexpectedResponse> { client().pollPin(PIN_ID) }
 		val serverFailure = assertFailsWith<PlexTvException.UnexpectedResponse> { client().resources(token(ACCOUNT_TOKEN)) }
 
-		assertContains(pinFailure.message.orEmpty(), "code")
 		assertContains(serverFailure.message.orEmpty(), "accessToken")
-	}
-
-	@Test
-	fun `a PIN without an authToken field is unexpected, while an explicit null means pending`() {
-		stub(get(urlPathEqualTo("/api/v2/pins/$PIN_ID")), body = pinBody(null).replace(""""authToken":null,""", ""))
-
-		val failure = assertFailsWith<PlexTvException.UnexpectedResponse> { client().pollPin(PIN_ID) }
-
-		assertContains(failure.message.orEmpty(), "authToken")
 	}
 
 	@Test
@@ -303,7 +220,4 @@ class PlexTvClientTest {
 	}
 
 	private fun token(raw: String) = checkNotNull(PlexToken.parseOrNull(raw))
-
-	private fun decode(part: String): Map<String, String> =
-		json.readTree(Base64.getUrlDecoder().decode(part)).properties().associate { (name, value) -> name to value.asString() }
 }
