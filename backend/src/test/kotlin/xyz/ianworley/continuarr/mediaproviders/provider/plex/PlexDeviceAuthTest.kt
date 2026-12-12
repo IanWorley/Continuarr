@@ -113,6 +113,17 @@ class PlexDeviceAuthTest(
 	}
 
 	@Test
+	fun `a 422 from resources clears a cached JWT even when no refresh was due`() {
+		setBaseUrl(tv.baseUrl())
+		keys.saveJwt(PlexTvJwt(assertNotNull(PlexToken.parseOrNull(ACCOUNT)), Instant.now(Clock.systemUTC()) + Duration.ofDays(FRESH_DAYS)))
+		tv.stubFor(get(urlPathEqualTo("/api/v2/resources")).willReturn(aResponse().withStatus(HttpStatus.UNPROCESSABLE_CONTENT.value())))
+
+		assertFailsWith<PlexTvException.UnexpectedResponse> { auth.resources() }
+
+		assertJwtCleared()
+	}
+
+	@Test
 	fun `unlink clears both JWT columns and keeps the device key`() {
 		val jwk = keys.publicJwk()
 		keys.saveJwt(PlexTvJwt(assertNotNull(PlexToken.parseOrNull(ACCOUNT)), Instant.now(Clock.systemUTC())))

@@ -22,27 +22,28 @@ class PlexDeviceAuth(
 ) {
 	private val log = LoggerFactory.getLogger(PlexDeviceAuth::class.java)
 
-	fun resources(): List<PlexServer> = client.resources(currentToken())
+	// A late rejection must not clear a newer JWT from another request.
+	@Synchronized
+	fun resources(): List<PlexServer> = try {
+		client.resources(currentToken())
+	} catch (failure: PlexTvException) {
+		if (failure.status == HttpStatus.UNPROCESSABLE_CONTENT.value()) clear()
+		log.warn("Could not fetch Plex servers: {}", failure.message)
+		throw failure
+	}
 
 	@Synchronized
 	fun clear() {
 		keys.saveJwt(null)
 	}
 
-	@Synchronized
 	private fun currentToken(): PlexToken {
 		val stored = keys.jwt()
 		if (stored != null && stored.expiresAt >= Instant.now(clock) + REFRESH_WINDOW) return stored.token
 
-		val refreshed = try {
-			val nonce = client.nonce()
-			val clientId = appSettings.get<String>(AppSettingKeys.PLEX_CLIENT_ID)
-			client.token(keys.deviceJwt(clientId, Instant.now(clock), DEVICE_JWT_LIFETIME, nonce))
-		} catch (failure: PlexTvException) {
-			if (failure.status == HttpStatus.UNPROCESSABLE_CONTENT.value()) clear()
-			log.warn("Plex device refresh failed: {}", failure.message)
-			throw failure
-		}
+		val nonce = client.nonce()
+		val clientId = appSettings.get<String>(AppSettingKeys.PLEX_CLIENT_ID)
+		val refreshed = client.token(keys.deviceJwt(clientId, Instant.now(clock), DEVICE_JWT_LIFETIME, nonce))
 		if (refreshed.expiresAt <= Instant.now(clock)) throw PlexTvException.UnexpectedResponse("plex.tv issued an expired JWT")
 		keys.saveJwt(refreshed)
 		return refreshed.token
