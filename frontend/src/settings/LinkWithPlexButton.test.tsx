@@ -150,6 +150,17 @@ it('cancels the pending link without deleting a saved connection', async () => {
   expect(screen.getByRole('button', { name: LABEL })).toBeDefined()
 })
 
+it('retries a failed cancellation without starting another link', async () => {
+  await start()
+  request.mockResolvedValueOnce(new Response(null, { status: UNAVAILABLE }))
+  await click('Cancel')
+  expect(screen.getByRole('alert').textContent).toContain("Couldn't cancel")
+  request.mockResolvedValueOnce(new Response(null, { status: NO_CONTENT }))
+  await click('Try again')
+  expect(request).toHaveBeenLastCalledWith(LINK, expect.objectContaining({ method: 'DELETE' }))
+  expect(screen.getByRole('button', { name: LABEL })).toBeDefined()
+})
+
 it.each(['NONE', 'EXPIRED'])('stops polling on %s and allows a fresh attempt', async (state) => {
   await start()
   request.mockResolvedValueOnce(Response.json({ state }))

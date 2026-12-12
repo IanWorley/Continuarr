@@ -157,7 +157,10 @@ it('keeps the link and offers Try again when Unlink fails', async () => {
   expect(button('Try again')).toBeDefined()
 })
 
-it('reloads the saved connection after choosing a server and shows Linked', async () => {
+it.each([
+  { scenario: 'on the first read', retry: false },
+  { scenario: 'after retrying a failed read', retry: true },
+])('reloads the saved server and shows Linked $scenario', async ({ retry }) => {
   const pollMs = 2_000
   const server = { id: 'home', name: 'Home', connections: [{ uri: SAVED_URL, local: true, relay: false }] }
   fetchMock
@@ -165,7 +168,8 @@ it('reloads the saved connection after choosing a server and shows Linked', asyn
     .mockResolvedValueOnce(Response.json({ state: 'PENDING' }))
     .mockResolvedValueOnce(Response.json({ state: 'SERVERS', servers: [server] }))
     .mockResolvedValueOnce(Response.json(LINKED))
-    .mockResolvedValueOnce(Response.json(LINKED))
+  if (retry) fetchMock.mockResolvedValueOnce(new Response(null, { status: HTTP_INTERNAL_SERVER_ERROR }))
+  fetchMock.mockResolvedValueOnce(Response.json(LINKED))
   openCard()
   const link = await screen.findByRole('button', { name: 'Link with plex.tv' })
   vi.useFakeTimers()
@@ -174,6 +178,10 @@ it('reloads the saved connection after choosing a server and shows Linked', asyn
     await act(() => vi.advanceTimersByTimeAsync(pollMs))
     await act(async () => { fireEvent.click(button(`Local · ${SAVED_URL}`)) })
     await act(() => vi.advanceTimersByTimeAsync(0))
+    if (retry) {
+      await act(async () => { fireEvent.click(button('Try again')) })
+      await act(() => vi.advanceTimersByTimeAsync(0))
+    }
     expect(fetchMock).toHaveBeenLastCalledWith(PLEX_CONNECTION_PATH, expect.objectContaining({ method: 'GET' }))
     expect(screen.getByText('Linked')).toBeDefined()
     expect(button('Re-link')).toBeDefined()
