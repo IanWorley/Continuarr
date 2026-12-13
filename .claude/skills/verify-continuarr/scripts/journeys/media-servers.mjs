@@ -29,9 +29,9 @@ const backendLog = join((await readFile(join(RUN_DIR, 'evidence-dir'), 'utf8')).
 await runJourney(async ({ page, step, record }) => {
   const jellyfin = page.getByRole('region', { name: 'Jellyfin' })
   const plex = page.getByRole('region', { name: 'Plex' })
-  const addServer = page.getByRole('button', { name: 'Add server' })
+  const addJellyfin = page.getByRole('button', { name: /^Add Jellyfin/ })
+  const plexSetup = page.getByRole('button', { name: /^Plex setup/ })
   const reload = page.getByRole('button', { name: 'Reload server settings' })
-  const pick = (/** @type {string} */ name) => page.getByRole('button', { name, exact: true })
   const readPlex = async () => {
     const response = await page.request.get(`${FRONTEND_URL}${PLEX_PATH}`)
     const text = await response.text()
@@ -39,15 +39,23 @@ await runJourney(async ({ page, step, record }) => {
     return { status: response.status(), body: JSON.parse(text) }
   }
   const comingLater = async (/** @type {import('playwright-core').Locator} */ card) => {
+    const preview = card.getByText('Preview sync and libraries')
+    const sample = card.getByText(/Sample data only/)
+    assert.equal(await sample.isVisible(), false, 'sample settings start collapsed')
+    await preview.click()
+    await sample.waitFor()
     const zone = card.getByRole('group', { name: 'Coming later' })
     const sync = zone.getByRole('switch', { name: 'Sync' })
-    return {
+    const state = {
       zoneDisabled: await zone.isDisabled(),
       switchAriaDisabled: await sync.getAttribute('aria-disabled'),
       switchFocusable: await sync.evaluate((element) => element.tabIndex >= 0),
       intervalDisabled: await zone.getByLabel('Sync interval').isDisabled(),
       testAriaDisabled: await card.getByRole('button', { name: 'Test connection, coming later' }).getAttribute('aria-disabled'),
     }
+    await preview.click()
+    await sample.waitFor({ state: 'hidden' })
+    return state
   }
   /** @type {Awaited<ReturnType<typeof comingLater>>} */
   const inert = {
@@ -67,23 +75,23 @@ await runJourney(async ({ page, step, record }) => {
   await plex.getByText('Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN').waitFor()
   await plex.getByText('Linked', { exact: true }).waitFor()
   assert.equal(await jellyfin.count(), 0, 'Jellyfin has nothing saved, so it has no card')
-  assert.equal(
-    await plex.getByRole('button', { name: 'Link with plex.tv, coming later' }).getAttribute('aria-disabled'),
-    'true',
-    'a seeded server offers Link with plex.tv, which waits for plex.tv linking',
-  )
+  assert.ok(await plex.getByRole('button', { name: 'Link with plex.tv', exact: true }).isEnabled(), 'Link with plex.tv is available')
   const plexZone = await comingLater(plex)
   assert.deepEqual(plexZone, inert, 'the Coming later zone and Test connection are inert')
+  const originalPlexBox = await plex.boundingBox()
+  assert.ok(originalPlexBox, 'the saved Plex card is visible')
   await step('desktop-plex-seeded')
 
-  await addServer.click()
-  assert.equal(await pick('Plex').count(), 0, 'Add server leaves out Plex, which has a card')
-  await step('desktop-add-server-open')
-  await pick('Jellyfin').click()
+  assert.equal(await plexSetup.count(), 0, 'the saved Plex server already has a card')
+  await plex.getByText('Preview sync and libraries').click()
+  await step('desktop-plex-preview')
+  await plex.getByText('Preview sync and libraries').click()
+  await addJellyfin.click()
   await jellyfin.getByText('Nothing saved yet.').waitFor()
-  assert.equal(await addServer.count(), 0, 'Add server goes away once both servers have a card')
+  assert.equal(await addJellyfin.count(), 0, 'the Jellyfin action goes away once it has a card')
   const focusedHeading = await page.evaluate(() => document.activeElement?.textContent ?? null)
   assert.equal(focusedHeading, 'Jellyfin', 'focus moves to the added card')
+  assert.equal((await plex.boundingBox())?.x, originalPlexBox.x, 'adding Jellyfin keeps Plex in its column')
   const jellyfinZone = await comingLater(jellyfin)
   assert.deepEqual(jellyfinZone, inert, 'both cards have the same inert Coming later zone')
   await step('desktop-both-cards')
@@ -110,11 +118,7 @@ await runJourney(async ({ page, step, record }) => {
   await reload.click()
   await plex.getByText('The plex.tv sign-in expired.').waitFor()
   await plex.getByText('Re-link needed').waitFor()
-  assert.equal(
-    await plex.getByRole('button', { name: 'Re-link with plex.tv, coming later' }).getAttribute('aria-disabled'),
-    'true',
-    'Re-link with plex.tv waits for plex.tv linking',
-  )
+  assert.ok(await plex.getByRole('button', { name: 'Re-link with plex.tv', exact: true }).isEnabled(), 'Re-link with plex.tv is available')
   const expired = await readPlex()
   await step('desktop-plex-expired-token-cleared-by-sql')
 
@@ -156,14 +160,9 @@ await runJourney(async ({ page, step, record }) => {
 
   await page.reload()
   await page.getByText('No media servers yet.').waitFor()
-  await addServer.click()
-  assert.deepEqual(
-    await page.getByRole('list', { name: 'Server types' }).getByRole('button').allTextContents(),
-    ['Jellyfin', 'Plex'],
-    'with nothing saved, Add server offers both',
-  )
+  await addJellyfin.waitFor()
+  await plexSetup.waitFor()
   await step('desktop-empty')
-  await page.keyboard.press('Escape')
 
   await page.route(`**${PLEX_PATH}`, (route) => route.fulfill({ status: HTTP_INTERNAL_SERVER_ERROR }))
   await page.reload()
@@ -181,11 +180,10 @@ await runJourney(async ({ page, step, record }) => {
   await page.reload()
   await page.getByText('No media servers yet.').waitFor()
   await step('phone-empty')
-  await addServer.click()
-  await pick('Plex').click()
+  await plexSetup.click()
+  await plex.getByRole('button', { name: 'Link with plex.tv', exact: true }).waitFor()
   await plex.getByText('Not linked', { exact: true }).waitFor()
-  await addServer.click()
-  await pick('Jellyfin').click()
+  await addJellyfin.click()
   await jellyfin.getByText('Nothing saved yet.').waitFor()
   const phoneReload = await reload.boundingBox()
   assert.ok(phoneReload, 'Reload is on screen')

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { Banner, DANGER_BUTTON_CLASSES, SECONDARY_BUTTON_CLASSES } from '../auth/formParts.tsx'
 import { Icon } from '../shell/Icon.tsx'
+import { ServerMark } from './cardParts.tsx'
 import { focusOnMount } from './focus.ts'
 import { JellyfinCard } from './JellyfinCard.tsx'
 import { PlexCard } from './PlexCard.tsx'
@@ -18,6 +18,11 @@ import {
 } from './servers.ts'
 
 export const MEDIA_SERVERS_PATH = '/settings/media-servers'
+
+const SETUP: Record<ServerKind, { action: string; hint: string }> = {
+  jellyfin: { action: 'Add Jellyfin', hint: 'Enter your server URL and API key.' },
+  plex: { action: 'Plex setup', hint: 'View Plex account and server settings.' },
+}
 
 const SERVER_LIST = new Intl.ListFormat('en', { type: 'conjunction' })
 const TOOLBAR_BUTTON_CLASSES =
@@ -51,16 +56,19 @@ export function MediaServersPage() {
     plex: plex.data ? isPlexConfigured(plex.data) : plex.errorUpdateCount > 0 || undefined,
   }
   const loading = SERVER_KINDS.some((kind) => configured[kind] === undefined)
-  const shown = SERVER_KINDS.filter((kind) => added.has(kind) || configured[kind])
+  // Append new cards in selection order so a server already on screen stays in its column.
+  const existing = SERVER_KINDS.filter((kind) => configured[kind] && !added.has(kind))
+  const shown = [...existing, ...added]
   const addable = loading ? [] : SERVER_KINDS.filter((kind) => !shown.includes(kind))
-
-  function keep(kind: ServerKind) {
-    setAdded((current) => new Set(current).add(kind))
-  }
 
   function add(kind: ServerKind) {
     focusOnAdd.current = kind
-    keep(kind)
+    setAdded((current) => new Set(current).add(kind))
+  }
+
+  function keepPlex() {
+    // An unlinked saved server keeps its place ahead of cards added this visit.
+    setAdded((current) => (current.has('plex') ? current : new Set<ServerKind>(['plex', ...current])))
   }
 
   /** Refetches, then remounts the cards. Fields are read-only meanwhile, so it drops only edits the admin confirmed. */
@@ -98,20 +106,30 @@ export function MediaServersPage() {
   return (
     <>
       {/* Sticks under the header on phones, where the page scrolls past a long stack of cards. */}
-      <div className="sticky top-header z-10 flex min-h-toolbar flex-wrap items-center gap-x-2 gap-y-1 border-b border-ink-700 bg-ink-850 px-2 tablet:static tablet:px-5">
-        <nav aria-label="Settings" className="flex gap-0.5 self-stretch">
-          <Link
-            to={MEDIA_SERVERS_PATH}
-            className="flex min-h-touch items-center border-b-2 border-transparent px-3 font-medium text-ink-400 hover:text-ink-100 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-accent aria-[current=page]:border-ink-100 aria-[current=page]:text-ink-100 tablet:min-h-0"
-          >
-            Media servers
-          </Link>
-        </nav>
+      <header className="sticky top-header z-10 flex min-h-toolbar flex-wrap items-center gap-x-1 border-b border-ink-700 bg-ink-900 px-2 tablet:static tablet:px-6 tablet:py-2">
+        <div className="flex min-h-touch items-center gap-3">
+          <span aria-hidden="true" className="hidden items-center gap-3 text-ink-400 tablet:flex">
+            Settings <Icon name="chevron" className="size-4" />
+          </span>
+          <h1 className="pl-1 text-base font-semibold tablet:pl-0 tablet:text-xl">Media servers</h1>
+        </div>
         {discarding ? (
           <ReloadConfirm servers={discarding} onCancel={cancelReload} onDiscard={() => void reload()} />
         ) : (
-          <div className="ml-auto flex gap-2 py-1.5">
-            <AddServer kinds={addable} onAdd={add} />
+          <div className="ml-auto flex items-center gap-1 py-1 tablet:gap-2">
+            {shown.length > 0 &&
+              addable.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={reloading}
+                  onClick={() => add(kind)}
+                  className={`${SECONDARY_BUTTON_CLASSES} disabled:cursor-wait disabled:opacity-55`}
+                >
+                  <Icon name="plus" className="size-4" />
+                  {SETUP[kind].action}
+                </button>
+              ))}
             <button
               ref={(button) => {
                 if (button && refocusReload.current) {
@@ -130,12 +148,8 @@ export function MediaServersPage() {
             </button>
           </div>
         )}
-      </div>
-      <div className="max-w-page px-3 pt-3.5 pb-8 tablet:px-5 tablet:pt-4.5 tablet:pb-10">
-        <h1 className="text-2xl font-semibold">Media servers</h1>
-        <p className="mt-0.5 text-ink-400">
-          The servers Continuarr reads watch history from. Each card saves on its own.
-        </p>
+      </header>
+      <div className="max-w-page px-3 pb-8 tablet:px-6 tablet:pb-10">
         <div aria-live="polite">
           {reloadFailed && (
             <div role="alert" className="mt-4">
@@ -153,8 +167,12 @@ export function MediaServersPage() {
             </div>
           )}
         </div>
-        {/* Two cards side by side above 1100px, stacked below. */}
-        <div className="mt-4 grid items-start gap-4 wide:grid-cols-2">
+        {shown.length > 0 && (
+          <p className="mt-4 text-ink-400 tablet:mt-6">
+            Manage where Continuarr reads watch history. Each server saves separately.
+          </p>
+        )}
+        <div className="mt-4 grid items-start gap-5 empty:mt-0 wide:grid-cols-2">
           {shown.map((kind) => (
             <div
               key={`${kind}-${generation}`}
@@ -174,7 +192,7 @@ export function MediaServersPage() {
                   reloading={reloading}
                 />
               ) : (
-                <PlexCard onUnlinked={() => keep('plex')} />
+                <PlexCard onUnlinked={keepPlex} />
               )}
             </div>
           ))}
@@ -185,9 +203,29 @@ export function MediaServersPage() {
           </p>
         ) : (
           shown.length === 0 && (
-            <div className="mt-4 rounded-lg border border-dashed border-ink-700 px-4 py-6 text-center">
-              <p className="font-semibold">No media servers yet.</p>
-              <p className="mt-0.5 text-ink-400">Use Add server to connect Jellyfin or Plex.</p>
+            <div className="mx-auto max-w-xl pt-10 tablet:pt-24">
+              <div className="text-center">
+                <p className="text-2xl font-semibold">No media servers yet.</p>
+                <p className="mt-2 text-ink-400">Choose where Continuarr should read your watch history.</p>
+              </div>
+              <div className="mt-6 grid gap-3">
+                {addable.map((kind) => (
+                  <button
+                    type="button"
+                    key={kind}
+                    disabled={reloading}
+                    onClick={() => add(kind)}
+                    className="group flex items-center gap-4 rounded-xl disabled:cursor-wait disabled:opacity-55 border border-ink-700 bg-ink-900 p-4 text-left hover:border-ink-500 hover:bg-ink-850 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent tablet:p-5"
+                  >
+                    <ServerMark kind={kind} />
+                    <span className="flex-1">
+                      <span className="block text-base font-semibold">{SETUP[kind].action}</span>
+                      <span className="mt-1 block text-ink-400">{SETUP[kind].hint}</span>
+                    </span>
+                    <Icon name="chevron" className="size-5 text-ink-400 group-hover:text-accent" />
+                  </button>
+                ))}
+              </div>
             </div>
           )
         )}
@@ -219,52 +257,5 @@ function ReloadConfirm({ servers, onCancel, onDiscard }: ReloadConfirmProps) {
         Discard changes
       </button>
     </fieldset>
-  )
-}
-
-interface AddServerProps {
-  kinds: readonly ServerKind[]
-  onAdd: (kind: ServerKind) => void
-}
-
-/**
- * Offers each server type that has no card yet, and is gone once every type has one. A native popover, so the
- * browser closes it on Escape or a click elsewhere and tells assistive tech whether it's open.
- */
-function AddServer({ kinds, onAdd }: AddServerProps) {
-  const listId = useId()
-  const list = useRef<HTMLUListElement>(null)
-  if (kinds.length === 0) return null
-
-  return (
-    <>
-      <button type="button" popoverTarget={listId} className={`[anchor-name:--add-server] ${SECONDARY_BUTTON_CLASSES}`}>
-        <Icon name="plus" className="size-3.75" />
-        Add server
-      </button>
-      <ul
-        ref={list}
-        id={listId}
-        popover="auto"
-        aria-label="Server types"
-        className="m-0 mt-1 min-w-36 rounded-md border border-ink-700 bg-ink-850 p-1 text-ink-100 shadow-lg [position-anchor:--add-server] [inset:auto] [top:anchor(bottom)] [right:anchor(right)]"
-      >
-        {kinds.map((kind) => (
-          <li key={kind}>
-            <button
-              type="button"
-              onClick={() => {
-                // Before onAdd, which removes this button, and a removed button can't close its popover.
-                list.current?.hidePopover()
-                onAdd(kind)
-              }}
-              className="flex h-touch w-full items-center rounded-sm px-3 text-left whitespace-nowrap hover:bg-ink-800 focus-visible:outline-2 focus-visible:outline-accent tablet:h-control"
-            >
-              {SERVER_NAMES[kind]}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </>
   )
 }
