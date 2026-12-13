@@ -12,6 +12,8 @@ import xyz.ianworley.continuarr.mediaproviders.provider.plex.PlexConnectionSourc
 import xyz.ianworley.continuarr.mediaproviders.provider.plex.PlexConnectionStore
 import xyz.ianworley.continuarr.mediaproviders.provider.plex.PlexEnvironmentSeed
 import xyz.ianworley.continuarr.mediaproviders.provider.plex.PlexSeedProperties
+import xyz.ianworley.continuarr.mediaproviders.provider.plex.PlexToken
+import java.net.URI
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,7 +69,8 @@ class PlexConnectionSettingsTest(
 
 	@Test
 	fun `the seed never replaces a connection linked through plex tv`() {
-		repository.save(PlexConnectionRow(1, OTHER_URL, PLEX_TV_TOKEN, PlexConnectionSource.PLEX_TV))
+		seed(URL, TOKEN)
+		PlexConnectionStore(repository).link(URI(OTHER_URL), checkNotNull(PlexToken.parseOrNull(PLEX_TV_TOKEN)))
 
 		seed(URL, TOKEN)
 

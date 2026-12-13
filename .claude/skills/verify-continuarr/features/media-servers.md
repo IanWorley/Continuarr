@@ -1,17 +1,17 @@
 # Media servers page
 
-The Media servers page shows one card per configured server. A server with nothing saved has no card until the admin picks it from `Add server`, which lists only the types without a card and goes away once both have one. The toolbar's `Reload server settings` loads what is saved again. When a card has unsaved edits, the toolbar first asks `Discard unsaved changes to <servers>?` in place of `Reload` and `Add server`. The Plex card shows whether Plex is linked, and `Unlink` forgets the saved connection after a confirm in its Account row. Linking through plex.tv, `Re-link`, Plex's `Save`, and every card's `Test connection` are shown but `aria-disabled` until that backend exists, and their names end in `, coming later`. The `Server` picker is a disabled list that shows only the saved URL. Each card ends in a dashed `Coming later` zone of sample data. Nothing in it takes a Tab stop or accepts input.
+The Media servers page shows one card per configured server. Choose `Add Jellyfin` or `Plex setup` to open a missing card. Once one card is visible, the remaining action moves to the toolbar. The toolbar's `Reload server settings` loads what is saved again. When a card has unsaved edits, the toolbar first asks `Discard unsaved changes to <servers>?` in place of the toolbar actions. The Plex card shows whether Plex is linked, and `Unlink` forgets the saved connection after a confirm in its Account row. Link and re-link actions are enabled. Plex's `Save` and each card's `Test connection` are `aria-disabled`, and their names end in `, coming later`. The `Server` picker is a disabled list that shows only the saved URL. Each card ends with `Preview sync and libraries`. Expand it to see the disabled `Coming later` group. The sample controls take no Tab stops and accept no input.
 
 ## Sub-features
 
-- `page-empty` shows `No media servers yet.` when nothing is saved, and `Add server` offers Jellyfin and Plex.
-- `page-add` adds a card, moves focus to its heading, and drops that type from `Add server`.
+- `page-empty` shows `No media servers yet.` when nothing is saved, with both setup choices visible.
+- `page-add` adds a card, moves focus to its heading, and hides its setup action.
 - `page-reload` loads again without asking when nothing is unsaved.
 - `page-reload-confirm` asks `Discard unsaved changes to Jellyfin?` in the toolbar, on a full-width row on phones. `Cancel` keeps the edits, and `Discard changes` puts back what is saved.
 - `page-reload-failed` keeps the cards as they were and shows `Couldn't reload settings.` with `Try again`.
 - `plex-linked` shows `Linked`. A plex.tv link has the meta line `Signed in with plex.tv` and offers `Re-link`. A seeded one has `Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN` and offers `Link with plex.tv`.
 - `plex-seeded-no-token` shows `Token missing` and a banner that points at `CONTINUARR_PLEX_TOKEN`, never at plex.tv.
-- `plex-expired` shows `Re-link needed`, the `The plex.tv sign-in expired.` banner, and a disabled `Re-link with plex.tv`.
+- `plex-expired` shows `Re-link needed`, the `The plex.tv sign-in expired.` banner, and an enabled `Re-link with plex.tv`.
 - `plex-unlink` asks `Unlink Plex?`, then shows `Unlinked.` and `Not linked`, and `GET /api/v1/plex/connection` returns nothing saved. For a seeded server the question adds `It comes back on the next start while the env vars are set.`
 - `plex-unlink-failed` keeps the connection and shows `Couldn't unlink Plex.` with `Try again`.
 - `plex-load-failed` shows `Couldn't load settings.` and the `Unknown` pill, and `Retry` loads again.
@@ -29,7 +29,7 @@ Preconditions:
 - `control.sh drive first-run-setup` passed earlier in this launch, and nothing else is saved.
 
 - **Journey.** Run `control.sh drive media-servers`. It runs at 1440 by 900, then at 390 by 844.
-- **Seeded.** Step `01-desktop-plex-seeded` shows only the Plex card. Step `02-desktop-add-server-open` shows `Add server` offering only Jellyfin. Step `03-desktop-both-cards` adds it.
+- **Seeded.** Step `01-desktop-plex-seeded` shows only the Plex card. Step `02-desktop-plex-preview` shows the sample data. Step `03-desktop-both-cards` closes the preview and adds Jellyfin.
 - **Reload.** Step `04-desktop-reload-asks` types a URL and presses `Reload`. Step `05-desktop-reload-discarded` discards the edit.
 - **Plex states.** The journey changes the Plex row with `psql` to reach states a fresh database can't, and the step names say so. Step `06` sets the source to plex.tv. Step `07` clears the token, which shows the expired link. Step `08` sets the source back to the env vars with no token, which shows `plex-seeded-no-token`.
 - **Failures.** Steps `09-desktop-reload-failed-stubbed-500`, `11-desktop-unlink-failed-stubbed-500`, and `14-desktop-plex-load-failed-stubbed-500` answer the request with a `500` from the browser's network layer, because a live server can't be made to fail on demand. `Try again` or `Retry` then reaches the real server.

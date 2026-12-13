@@ -53,12 +53,13 @@ fun ed25519Thumbprint(x: String): String {
  * A device JWT for plex.tv, signed with [privateKeyPkcs8]. It carries the claims plex-mock's tv/Jwt.kt checks: the
  * `kid` of [publicJwk] in the header, and `aud`, `iss` ([clientId]), `iat`, and `exp` in the claims.
  */
-fun signDeviceJwt(privateKeyPkcs8: String, publicJwk: String, clientId: String, issuedAt: Instant, lifetime: Duration): String {
+fun signDeviceJwt(privateKeyPkcs8: String, publicJwk: String, clientId: String, issuedAt: Instant, lifetime: Duration, nonce: String): String {
 	val kid = JSON.readTree(publicJwk).get("kid").stringValue()
 	val header = JSON.createObjectNode().put("alg", "EdDSA").put("kid", kid).put("typ", "JWT")
 	val claims = JSON.createObjectNode()
 		.put("aud", PLEX_TV_AUDIENCE)
 		.put("iss", clientId)
+		.put("nonce", nonce)
 		.put("iat", issuedAt.epochSecond)
 		.put("exp", (issuedAt + lifetime).epochSecond)
 	val signingInput = "${BASE64URL.encodeToString(JSON.writeValueAsBytes(header))}.${BASE64URL.encodeToString(JSON.writeValueAsBytes(claims))}"

@@ -5,7 +5,6 @@ import org.springframework.http.MediaType
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClient
-import org.springframework.web.util.UriBuilder
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -16,19 +15,19 @@ import xyz.ianworley.continuarr.settings.get
 import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
-import java.time.Clock
+import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
-import java.time.format.DateTimeParseException
+import java.util.Base64
 
 private const val CONNECT_TIMEOUT_SECONDS = 5L
 private const val READ_TIMEOUT_SECONDS = 30L
-private const val DEVICE_JWT_LIFETIME_MINUTES = 5L
 private val PLEX_TV_CONNECT_TIMEOUT: Duration = Duration.ofSeconds(CONNECT_TIMEOUT_SECONDS)
 private val PLEX_TV_READ_TIMEOUT: Duration = Duration.ofSeconds(READ_TIMEOUT_SECONDS)
-private val DEVICE_JWT_LIFETIME: Duration = Duration.ofMinutes(DEVICE_JWT_LIFETIME_MINUTES)
 
-private const val PINS_PATH = "/api/v2/pins"
+private const val NONCE_PATH = "/api/v2/auth/nonce"
+private const val TOKEN_PATH = "/api/v2/auth/token"
+private const val JWT_PARTS = 3
 private const val RESOURCES_PATH = "/api/v2/resources"
 private const val TOKEN_HEADER = "X-Plex-Token"
 private const val SERVER = "server"
@@ -48,8 +47,7 @@ private val JSON = JsonMapper.builder().build()
 // The JDK client refuses any other header value before it sends the request.
 private val HEADER_CHARACTERS = ' '..'~'
 
-/** A plex.tv PIN. [authToken] is null until the admin approves it, and plex.tv hands it out only once. */
-data class PlexPin(val id: Long, val code: String, val expiresAt: Instant, val authToken: PlexToken?)
+data class PlexTvJwt(val token: PlexToken, val expiresAt: Instant)
 
 /** A server from plex.tv's resources. [id] is its clientIdentifier. [accessToken]'s toString hides it. */
 data class PlexServer(val id: String, val name: String, val owned: Boolean, val accessToken: PlexToken, val connections: List<PlexServerConnection>)
@@ -57,10 +55,10 @@ data class PlexServer(val id: String, val name: String, val owned: Boolean, val 
 data class PlexServerConnection(val uri: URI, val local: Boolean, val relay: Boolean)
 
 /** No message holds a token, a device JWT, or a response body. */
-sealed class PlexTvException(message: String, cause: Throwable? = null) : RuntimeException(message, cause) {
+sealed class PlexTvException(message: String, cause: Throwable? = null, val status: Int? = null) : RuntimeException(message, cause) {
 	class Unreachable(message: String, cause: Throwable? = null) : PlexTvException(message, cause)
 
-	class UnexpectedResponse(message: String, cause: Throwable? = null) : PlexTvException(message, cause)
+	class UnexpectedResponse(message: String, cause: Throwable? = null, status: Int? = null) : PlexTvException(message, cause, status)
 }
 
 /**
@@ -74,47 +72,27 @@ private class Redacted(hidden: Throwable) :
 	}
 }
 
-/**
- * plex.tv's PIN and resources API. Every call reads the base URL and the identity headers from app_settings, so an UPDATE
- * takes effect without a restart. A failed call is not retried.
- */
+/** Reads the base URL and all six identity headers from app_settings on each request. */
 class PlexTvClient(
 	private val appSettings: AppSettings,
-	private val deviceKey: PlexDeviceKeyStore,
-	private val clock: Clock = Clock.systemUTC(),
 	readTimeout: Duration = PLEX_TV_READ_TIMEOUT,
 ) {
 
 	private val requestFactory = JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(PLEX_TV_CONNECT_TIMEOUT).build())
 		.apply { setReadTimeout(readTimeout) }
 
-	/** Creates a strong PIN that registers the stored public JWK with plex.tv. */
-	fun createPin(): PlexPin {
-		val body = JSON.writeValueAsString(mapOf("jwk" to JSON.readTree(deviceKey.publicJwk())))
-		return send(HttpMethod.POST, PINS_PATH, { builder, _ -> builder.path(PINS_PATH).queryParam("strong", true) }, body = body) { it.toPin() }
-	}
+	fun nonce(): String = send(HttpMethod.GET, NONCE_PATH) { it.text("nonce").ifBlank { unexpected("an empty nonce") } }
 
-	/** Polls a PIN with a device JWT signed by the stored key. */
-	fun pollPin(id: Long): PlexPin {
-		val path = "$PINS_PATH/$id"
-		return send(HttpMethod.GET, path, { builder, identity ->
-			builder.path(path).queryParam("deviceJWT", deviceKey.deviceJwt(identity.clientId, Instant.now(clock), DEVICE_JWT_LIFETIME))
-		}) { it.toPin() }
-	}
+	fun token(deviceJwt: String): PlexTvJwt =
+		send(HttpMethod.POST, TOKEN_PATH, body = JSON.writeValueAsString(mapOf("jwt" to deviceJwt))) { it.toJwt() }
 
 	/** The account's servers, the resources whose `provides` includes `server`, fetched with the account [token]. */
 	fun resources(token: PlexToken): List<PlexServer> = send(
 		HttpMethod.GET,
 		RESOURCES_PATH,
-		{ builder, _ -> builder.path(RESOURCES_PATH).queryParam("includeHttps", 1).queryParam("includeRelay", 1).queryParam("includeIPv6", 1) },
 		token = token,
+		query = "?includeHttps=1&includeRelay=1&includeIPv6=1",
 	) { body -> body.elements(RESOURCES_PATH).filter { it.provides(SERVER) }.map { it.toServer() } }
-
-	private class Identity(val headers: List<Pair<String, String>>) {
-		val clientId: String get() = headers.first().second
-	}
-
-	private fun identity() = Identity(IDENTITY_HEADERS.map { (header, key) -> header to headerValue(key) })
 
 	private fun headerValue(key: String): String = appSettings.get<String>(key).takeIf { value -> value.all { it in HEADER_CHARACTERS } }
 		?: throw IllegalStateException("The app_settings value for $key isn't printable ASCII, so it can't be an HTTP header")
@@ -125,26 +103,22 @@ class PlexTvClient(
 			?: throw IllegalStateException("The app_settings value for ${AppSettingKeys.PLEX_TV_BASE_URL} isn't an http or https base URL")
 	}
 
-	// [label] names the call in messages without its query, which can hold a device JWT. exchange() decodes nothing, so
-	// Spring never builds an exception that quotes the body.
-	@Suppress("LongParameterList")
 	private fun <T> send(
 		method: HttpMethod,
-		label: String,
-		uri: (UriBuilder, Identity) -> UriBuilder,
+		path: String,
 		body: String? = null,
 		token: PlexToken? = null,
+		query: String = "",
 		parse: Parsed.(JsonNode) -> T,
 	): T {
-		val call = "$method $label"
-		val identity = identity()
-		val request = restClient(identity).method(method).uri { uri(it, identity).build() }
+		val call = "$method $path"
+		val request = restClient().method(method).uri(path + query)
 		token?.let { request.header(TOKEN_HEADER, it.plaintext()) }
 		body?.let { request.contentType(MediaType.APPLICATION_JSON).body(it) }
 		return try {
 			request.exchange { _, response ->
 				val status = response.statusCode
-				if (!status.is2xxSuccessful) throw PlexTvException.UnexpectedResponse("plex.tv answered $call with ${status.value()}")
+				if (!status.is2xxSuccessful) throw PlexTvException.UnexpectedResponse("plex.tv answered $call with ${status.value()}", status = status.value())
 				val bytes = try {
 					response.body.readAllBytes()
 				} catch (e: IOException) {
@@ -158,17 +132,16 @@ class PlexTvClient(
 				Parsed(call).parse(json)
 			}
 		} catch (e: ResourceAccessException) {
-			// Spring names the request URL without its query, so the device JWT stays out.
 			throw PlexTvException.Unreachable("Can't reach plex.tv for $call", e)
 		}
 	}
 
 	// The JDK client never follows redirects, so X-Plex-Token can't reach another host.
-	private fun restClient(identity: Identity): RestClient =
+	private fun restClient(): RestClient =
 		RestClient.builder()
 			.baseUrl(baseUrl())
 			.defaultHeaders { headers ->
-				identity.headers.forEach { (name, value) -> headers.set(name, value) }
+				IDENTITY_HEADERS.forEach { (name, key) -> headers.set(name, headerValue(key)) }
 				headers.accept = listOf(MediaType.APPLICATION_JSON)
 			}
 			.requestFactory(requestFactory)
@@ -189,19 +162,24 @@ private class Parsed(private val call: String) {
 
 	fun JsonNode.provides(role: String): Boolean = text("provides").split(',').any { it.trim() == role }
 
-	fun JsonNode.toPin(): PlexPin {
-		val id = get("id")?.takeIf { it.isIntegralNumber && it.canConvertToLong() }?.longValue() ?: unexpected("no integer id")
+	// The expiry only determines when to refresh. Plex checks the token when serving resources.
+	fun JsonNode.toJwt(): PlexTvJwt {
+		val raw = text("auth_token")
+		val token = PlexToken.parseOrNull(raw) ?: unexpected("an invalid auth_token")
+		val parts = raw.split('.')
+		if (parts.size != JWT_PARTS || parts.any { it.isEmpty() }) unexpected("an invalid JWT")
 		val expiresAt = try {
-			Instant.parse(text("expiresAt"))
-		} catch (_: DateTimeParseException) {
-			unexpected("an expiresAt that isn't an instant")
+			val claims = JSON.readTree(Base64.getUrlDecoder().decode(parts[1]))
+			val exp = claims.get("exp")?.takeIf { it.isIntegralNumber && it.canConvertToLong() } ?: unexpected("no integer exp")
+			Instant.ofEpochSecond(exp.longValue())
+		} catch (_: IllegalArgumentException) {
+			unexpected("invalid JWT encoding")
+		} catch (_: JacksonException) {
+			unexpected("invalid JWT claims")
+		} catch (_: DateTimeException) {
+			unexpected("invalid JWT expiry")
 		}
-		// plex.tv sends "authToken": null while the PIN waits, so only an absent field is unexpected.
-		val rawToken = (get("authToken") ?: unexpected("no authToken")).takeUnless { it.isNull }
-		val authToken = rawToken?.let { node ->
-			(if (node.isString) PlexToken.parseOrNull(node.stringValue()) else null) ?: unexpected("an authToken that isn't a token")
-		}
-		return PlexPin(id, text("code"), expiresAt, authToken)
+		return PlexTvJwt(token, expiresAt)
 	}
 
 	fun JsonNode.toServer(): PlexServer = PlexServer(

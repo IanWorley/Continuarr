@@ -23,7 +23,7 @@
   --color-ok-surface: #0f2a1a;
   --color-warn: #fbbf24;
   --color-warn-surface: #2a2108;
-  /* Brand colors stay on a card's mark letter, so Plex amber never reads as an action or a warning. */
+  /* Brand colors stay on the server marks, so Plex amber never reads as an action or a warning. */
   --color-jellyfin: #aa5cc3;
   --color-plex: #e5a00d;
 
@@ -40,8 +40,8 @@
   --container-page: 100rem;
   /* Settings cards put field labels in a right-aligned column this wide, above the fields on phones. */
   --spacing-label: 8rem;
-  /* Settings card text sizes from v9. On phones each grows to at least text-xs or text-help. */
-  --text-card-title: 0.9375rem;
+  /* Settings card text sizes. On phones each grows to at least text-xs or text-help. */
+  --text-card-title: 1rem;
   --text-section: 0.6875rem;
   --text-pill: 0.71875rem;
   --text-help: 0.8125rem;

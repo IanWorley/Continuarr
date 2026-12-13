@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { CSRF_COOKIE_NAME, PLEX_CONNECTION_PATH, type PlexConnection } from '../api/client.ts'
 import { PlexCard } from './PlexCard.tsx'
@@ -52,7 +52,7 @@ it.each([
     saved: NOTHING_SAVED,
     pill: 'Not linked',
     meta: 'Not linked yet',
-    link: 'Link with plex.tv, coming later',
+    link: 'Link with plex.tv',
     canUnlink: false,
   },
   {
@@ -60,7 +60,7 @@ it.each([
     saved: LINKED,
     pill: 'Linked',
     meta: 'Signed in with plex.tv',
-    link: 'Re-link, coming later',
+    link: 'Re-link',
     canUnlink: true,
   },
   {
@@ -68,7 +68,7 @@ it.each([
     saved: SEEDED,
     pill: 'Linked',
     meta: 'Seeded from CONTINUARR_PLEX_URL and CONTINUARR_PLEX_TOKEN',
-    link: 'Link with plex.tv, coming later',
+    link: 'Link with plex.tv',
     canUnlink: true,
   },
   {
@@ -76,7 +76,7 @@ it.each([
     saved: EXPIRED,
     pill: 'Re-link needed',
     meta: "No token saved, so Continuarr can't read from Plex",
-    link: 'Re-link with plex.tv, coming later',
+    link: 'Re-link with plex.tv',
     canUnlink: true,
   },
 ])('shows $state with its pill, meta line, and plex.tv action', async ({ saved, pill, meta, link, canUnlink }) => {
@@ -85,7 +85,7 @@ it.each([
 
   expect(await screen.findByText(pill)).toBeDefined()
   expect(screen.getByText(meta)).toBeDefined()
-  expect(button(link).getAttribute('aria-disabled')).toBe('true')
+  expect(button(link).matches(':disabled, [aria-disabled=true]')).toBe(false)
   expect(screen.queryByRole('button', { name: 'Unlink' }) !== null).toBe(canUnlink)
 })
 
@@ -155,4 +155,37 @@ it('keeps the link and offers Try again when Unlink fails', async () => {
   expect(await screen.findByText("Couldn't unlink Plex.")).toBeDefined()
   expect(screen.getByText('Linked')).toBeDefined()
   expect(button('Try again')).toBeDefined()
+})
+
+it.each([
+  { scenario: 'on the first read', retry: false },
+  { scenario: 'after retrying a failed read', retry: true },
+])('reloads the saved server and shows Linked $scenario', async ({ retry }) => {
+  const pollMs = 2_000
+  const server = { id: 'home', name: 'Home', connections: [{ uri: SAVED_URL, local: true, relay: false }] }
+  fetchMock
+    .mockResolvedValueOnce(Response.json(NOTHING_SAVED))
+    .mockResolvedValueOnce(Response.json({ state: 'PENDING' }))
+    .mockResolvedValueOnce(Response.json({ state: 'SERVERS', servers: [server] }))
+    .mockResolvedValueOnce(Response.json(LINKED))
+  if (retry) fetchMock.mockResolvedValueOnce(new Response(null, { status: HTTP_INTERNAL_SERVER_ERROR }))
+  fetchMock.mockResolvedValueOnce(Response.json(LINKED))
+  openCard()
+  const link = await screen.findByRole('button', { name: 'Link with plex.tv' })
+  vi.useFakeTimers()
+  try {
+    await act(async () => { fireEvent.click(link) })
+    await act(() => vi.advanceTimersByTimeAsync(pollMs))
+    await act(async () => { fireEvent.click(button(`Local · ${SAVED_URL}`)) })
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    if (retry) {
+      await act(async () => { fireEvent.click(button('Try again')) })
+      await act(() => vi.advanceTimersByTimeAsync(0))
+    }
+    expect(fetchMock).toHaveBeenLastCalledWith(PLEX_CONNECTION_PATH, expect.objectContaining({ method: 'GET' }))
+    expect(screen.getByText('Linked')).toBeDefined()
+    expect(button('Re-link')).toBeDefined()
+  } finally {
+    vi.useRealTimers()
+  }
 })

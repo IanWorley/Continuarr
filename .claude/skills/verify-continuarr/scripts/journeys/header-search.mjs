@@ -50,7 +50,7 @@ await runJourney(async ({ page, step, record }) => {
   // The toolbar under the header sticks at this offset on phones.
   const toolbarStickyTop = () =>
     page.evaluate(() => {
-      const toolbar = document.querySelector('nav[aria-label="Settings"]')?.parentElement
+      const toolbar = document.querySelector('main > header')
       return toolbar ? getComputedStyle(toolbar).top : null
     })
   /** @param {number} expected @param {string} message */
