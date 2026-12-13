@@ -6,9 +6,10 @@ How to use Continuarr: one concise section per major feature, plus how to run an
 
 Continuarr reads watch history from Jellyfin and Plex. Connect them under **Settings › Media servers**.
 
-- A server you haven't connected has no card. Choose it from **Add server** to get one. The card goes away if you leave the page before you save.
+- Choose **Add Jellyfin** to enter your server URL and API key. If you leave before saving, the unsaved card goes away.
+- Choose **Plex setup** to see your Plex connection options. Linking through plex.tv can't complete in this version. For local development, set both `CONTINUARR_PLEX_URL` and `CONTINUARR_PLEX_TOKEN` in the shell that starts Continuarr. The default Docker Compose setup ignores these variables.
 - Each card saves on its own. **Reload** shows what's saved, and asks first if a card has changes you haven't saved.
-- **Unlink** on the Plex card makes Continuarr forget the Plex server and its token. Linking through plex.tv isn't available yet, so for now a Plex server comes from `CONTINUARR_PLEX_URL` and `CONTINUARR_PLEX_TOKEN`. While those are set, an unlinked server comes back the next time Continuarr starts.
+- **Unlink** on the Plex card makes Continuarr forget the Plex server and its token. If both variables are still set, the server comes back the next time Continuarr starts.
 
 ## Back up and restore
 

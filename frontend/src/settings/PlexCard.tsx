@@ -345,7 +345,7 @@ function PlexLink({ titleId, saved, onUnlinked }: PlexLinkProps) {
           </output>
         }
         save={
-          <LaterButton label="Save" primary={!view.link.primary} className="flex-1">
+          <LaterButton label="Save" className="flex-1">
             <Icon name="save" className="size-3.75" />
             Save
           </LaterButton>

@@ -16,7 +16,7 @@ The Media servers page has a Jellyfin card for the server URL and API key. The k
 
 ## How to get to it (user POV)
 
-- Sign in. Home opens Settings, on the Media servers page. Before anything is saved, pick Jellyfin from `Add server`.
+- Sign in. Home opens Settings, on the Media servers page. Before anything is saved, choose `Add Jellyfin`.
 
 ## Driving it with control.sh
 
@@ -25,7 +25,7 @@ Preconditions:
 - `control.sh drive first-run-setup` passed earlier in this launch, and nothing is saved yet. Relaunch before this journey if `jellyfin-connection` already ran.
 
 - **Journey.** Run `control.sh drive jellyfin-card`. It runs at 1440 by 900, then at 390 by 844.
-- **First run.** The journey adds the card from `Add server`. Step `01-desktop-first-run` shows the empty card. Fields and Save are 36px, and the label column is 128px wide.
+- **First run.** The journey chooses `Add Jellyfin`. Step `01-desktop-first-run` shows the empty card. Fields and Save are 36px, and the label column is 128px wide.
 - **Checks.** Step `02-desktop-key-required-keyboard` types a URL and presses Enter with no key. Focus moves to the key field. Step `03-desktop-two-fields-wrong` shows both field messages and `Fix 2 fields`.
 - **Save.** Step `04-desktop-saved-keyboard` saves from the keyboard. Tab passes Test connection, which comes later, then reaches Save. `GET` then returns the URL with `"apiKeyState":"STORED"`.
 - **Stored.** Step `05-desktop-stored-after-reload` reloads and shows `A key is saved` with the key field empty. Step `06-desktop-unsaved-changes` first presses Save with nothing changed, which shows `No changes to save.`, then edits the URL.
