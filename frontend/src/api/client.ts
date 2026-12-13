@@ -13,6 +13,7 @@ export const LOGOUT_PATH = '/api/logout'
 export const SETUP_PATH = '/api/setup'
 export const JELLYFIN_CONNECTION_PATH = '/api/v1/jellyfin/connection'
 export const PLEX_CONNECTION_PATH = '/api/v1/plex/connection'
+const PLEX_LINK_PATH = '/api/v1/plex/link'
 export const API_TIMEOUT_MS = 10_000
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -40,7 +41,7 @@ const api = createClient<paths>({
   },
 })
 
-export type ApiRequestInit = Omit<RequestInit, 'method' | 'credentials' | 'signal'> & { method?: HttpMethod }
+export type ApiRequestInit = Omit<RequestInit, 'method' | 'credentials'> & { method?: HttpMethod }
 
 export interface Credentials {
   username: string
@@ -62,7 +63,8 @@ export type PlexConnection = components['schemas']['PlexConnectionResponse']
  */
 export async function apiFetch(path: string, init: ApiRequestInit = {}): Promise<Response> {
   const method = init.method ?? 'GET'
-  const signal = AbortSignal.timeout(API_TIMEOUT_MS)
+  const timeout = AbortSignal.timeout(API_TIMEOUT_MS)
+  const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout
   const headers = new Headers(init.headers)
   if (STATE_CHANGING_METHODS.has(method)) {
     headers.set(CSRF_HEADER_NAME, await csrfToken(signal))
@@ -128,6 +130,88 @@ export async function fetchPlexConnection(): Promise<PlexConnection> {
 /** Forgets the saved Plex URL and token; answers 204 even when nothing was saved. */
 export function unlinkPlex(): Promise<Response> {
   return apiFetch(PLEX_CONNECTION_PATH, { method: 'DELETE' })
+}
+
+// #254 defines these responses until the link routes appear in OpenAPI.
+export interface PlexServer {
+  id: string
+  name: string
+  connections: { uri: string; local: boolean; relay: boolean }[]
+}
+
+export type PlexLink =
+  | { state: 'NONE' | 'PENDING' | 'EXPIRED' }
+  | { state: 'SERVERS'; servers: PlexServer[] }
+
+export class PlexLinkError extends Error {}
+
+const BAD_GATEWAY = 502
+const SERVICE_UNAVAILABLE = 503
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function readServer(value: unknown): PlexServer {
+  if (!isRecord(value)) throw new Error('Invalid Plex server')
+  const { id, name, connections } = value
+  if (typeof id !== 'string' || typeof name !== 'string' || !Array.isArray(connections)) {
+    throw new Error('Invalid Plex server')
+  }
+  return {
+    id,
+    name,
+    connections: connections.map((connection: unknown) => {
+      if (!isRecord(connection)) throw new Error('Invalid Plex connection')
+      const { uri, local, relay } = connection
+      if (typeof uri !== 'string' || typeof local !== 'boolean' || typeof relay !== 'boolean') {
+        throw new Error('Invalid Plex connection')
+      }
+      return { uri, local, relay }
+    }),
+  }
+}
+
+async function readPlexLink(response: Response): Promise<PlexLink> {
+  if (response.status === BAD_GATEWAY) throw new PlexLinkError('Plex returned an unexpected response.')
+  if (response.status === SERVICE_UNAVAILABLE) throw new PlexLinkError("Continuarr couldn't reach Plex.")
+  if (!response.ok) throw new Error("Couldn't link Plex.")
+
+  const link: unknown = await response.json()
+  if (!isRecord(link)) throw new Error('Invalid Plex link')
+  const state = link['state']
+  switch (state) {
+    case 'NONE':
+    case 'PENDING':
+    case 'EXPIRED':
+      return { state }
+    case 'SERVERS':
+      if (!Array.isArray(link['servers'])) throw new Error('Invalid Plex servers')
+      return { state, servers: link['servers'].map(readServer) }
+    default:
+      throw new Error("Couldn't link Plex.")
+  }
+}
+
+export async function startPlexLink(): Promise<void> {
+  const link = await readPlexLink(await apiFetch(PLEX_LINK_PATH, { method: 'POST' }))
+  if (link.state !== 'PENDING') throw new Error("Couldn't link Plex.")
+}
+
+export async function currentPlexLink(signal: AbortSignal): Promise<PlexLink> {
+  return readPlexLink(await apiFetch(`${PLEX_LINK_PATH}/current`, { signal }))
+}
+
+export function cancelPlexLink(): Promise<Response> {
+  return apiFetch(PLEX_LINK_PATH, { method: 'DELETE' })
+}
+
+export function choosePlexServer(serverId: string, uri: string): Promise<Response> {
+  return apiFetch(PLEX_CONNECTION_PATH, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ serverId, uri }),
+  })
 }
 
 // Read from the cookie on every request rather than cached: Spring rotates the token on login

@@ -21,5 +21,9 @@ class PlexConfiguration {
 	fun plexDeviceKeyStore(repository: PlexDeviceKeyRepository): PlexDeviceKeyStore = PlexDeviceKeyStore(repository)
 
 	@Bean
-	fun plexTvClient(appSettings: AppSettings, deviceKey: PlexDeviceKeyStore): PlexTvClient = PlexTvClient(appSettings, deviceKey)
+	fun plexTvClient(appSettings: AppSettings): PlexTvClient = PlexTvClient(appSettings)
+
+	@Bean
+	fun plexDeviceAuth(client: PlexTvClient, keys: PlexDeviceKeyStore, appSettings: AppSettings): PlexDeviceAuth =
+		PlexDeviceAuth(client, keys, appSettings)
 }

@@ -3,3 +3,8 @@ spring:
     name: continuarr
   jpa:
     open-in-view: false
+  datasource:
+    hikari:
+      data-source-properties:
+        # Hibernate logs driver errors before the store can redact a rejected row.
+        logServerErrorDetail: false

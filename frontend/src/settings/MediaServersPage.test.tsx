@@ -66,8 +66,6 @@ function openPage() {
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   vi.stubGlobal('scrollTo', vi.fn())
-  // jsdom has no popover API.
-  HTMLElement.prototype.hidePopover = vi.fn<HTMLElement['hidePopover']>()
   document.cookie = `${CSRF_COOKIE_NAME}=token; path=/`
 })
 
@@ -79,29 +77,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('shows no card for a server that has nothing saved, and offers both in Add server', async () => {
+it('offers both setup choices directly when nothing is saved', async () => {
   stubBackend(JELLYFIN_NONE, PLEX_NONE)
   openPage()
 
   expect(await screen.findByText('No media servers yet.')).toBeDefined()
   expect(heading('Jellyfin')).toBeNull()
   expect(heading('Plex')).toBeNull()
-  expect(screen.getByRole('button', { name: 'Jellyfin', hidden: true })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Plex', hidden: true })).toBeDefined()
+  expect(screen.getByRole('button', { name: /^Add Jellyfin/ })).toBeDefined()
+  expect(screen.getByRole('button', { name: /^Plex setup/ })).toBeDefined()
 })
 
-it('shows each configured server, and Add server offers only the rest', async () => {
+it('offers setup only for the missing server and focuses its new card', async () => {
   stubBackend(JELLYFIN_STORED, PLEX_NONE)
   openPage()
 
   expect(await screen.findByRole('heading', { level: 2, name: 'Jellyfin' })).toBeDefined()
   expect(heading('Plex')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Jellyfin', hidden: true })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Plex', hidden: true }))
+  expect(screen.queryByRole('button', { name: /^Add Jellyfin/ })).toBeNull()
+  fireEvent.click(button('Plex setup'))
 
   expect(document.activeElement).toBe(heading('Plex'))
   expect(screen.getByText('Not linked')).toBeDefined()
-  expect(screen.queryByRole('button', { name: 'Add server' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Plex setup' })).toBeNull()
 })
 
 it('shows the card of a server whose settings failed to load, so it never looks unconfigured', async () => {
@@ -110,7 +108,7 @@ it('shows the card of a server whose settings failed to load, so it never looks 
 
   expect(await screen.findByText("Couldn't load settings.")).toBeDefined()
   expect(heading('Plex')).not.toBeNull()
-  expect(screen.queryByRole('button', { name: 'Plex', hidden: true })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Plex setup/ })).toBeNull()
   await new Promise((settle) => {
     setTimeout(settle, SETTLE_MS)
   })
@@ -174,11 +172,11 @@ it('swaps the toolbar actions for the discard question, and Cancel brings them b
 
   fireEvent.click(button(RELOAD))
   expect(screen.queryByRole('button', { name: RELOAD })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Add server' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Plex setup' })).toBeNull()
   fireEvent.click(button('Cancel'))
 
   expect(button(RELOAD)).toBeDefined()
-  expect(button('Add server')).toBeDefined()
+  expect(button('Plex setup')).toBeDefined()
 })
 
 it('puts the saved values back when the admin discards their edits', async () => {
