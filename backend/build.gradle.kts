@@ -42,7 +42,7 @@ dependencies {
 	testImplementation("org.springframework.modulith:spring-modulith-starter-test")
 	testImplementation("org.testcontainers:testcontainers-postgresql")
 	// Replays the Jellyfin fixtures; same version as the recorder in src/test/fixtures/jellyfin/compose.yaml.
-	testImplementation("org.wiremock:wiremock-standalone:3.13.2")
+	testImplementation("org.wiremock:wiremock-standalone:3.13.3")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
