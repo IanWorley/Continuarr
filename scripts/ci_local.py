@@ -52,7 +52,7 @@ WRAPPER_JAR = BACKEND_DIR / "gradle" / "wrapper" / "gradle-wrapper.jar"
 # Fixed here, not read from the repo, so a PR can't point the check at a checksum it controls.
 # The first list is the one setup-gradle@v6 accepts. A jar newer than that list falls back to its version's.
 KNOWN_WRAPPER_CHECKSUMS_URL = (
-    "https://raw.githubusercontent.com/gradle/actions/v6/sources/src/wrapper-validation/wrapper-checksums.json")
+    "https://raw.githubusercontent.com/gradle/actions/v6/sources/src/verification/gradle-checksums.json")
 WRAPPER_CHECKSUM_URL = "https://services.gradle.org/distributions/gradle-{version}-wrapper.jar.sha256"
 GRADLE_VERSION_PATTERN = re.compile(r"^distributionUrl=.*/gradle-([0-9A-Za-z.+-]+?)-(?:bin|all)\.zip$", re.MULTILINE)
 NETWORK_TIMEOUT_SECONDS = 10
@@ -203,7 +203,7 @@ def check_gradle_wrapper() -> str | None:
     # CI's gradle/actions/setup-gradle validates the wrapper jar before any Gradle task runs.
     actual = hashlib.sha256(WRAPPER_JAR.read_bytes()).hexdigest()
     try:
-        if actual in {entry["checksum"] for entry in json.loads(fetch(KNOWN_WRAPPER_CHECKSUMS_URL))}:
+        if actual in {entry.get("wrapperChecksum") for entry in json.loads(fetch(KNOWN_WRAPPER_CHECKSUMS_URL))}:
             return None
         match = GRADLE_VERSION_PATTERN.search(WRAPPER_PROPERTIES.read_text())
         if match is None:
