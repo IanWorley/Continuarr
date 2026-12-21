@@ -22,6 +22,7 @@ Use the tiers in [Open a PR in `AGENTS.md`](../../../AGENTS.md#open-a-pr). When 
 1. Run the command above and do the `step` it returns: fix failing checks, answer or resolve review threads, update the branch, or mark the PR ready.
 2. Medium risk: before merge, the PR body must cite a verify-continuarr run ID and the commands that drove the change.
 3. When it returns a merge step, rerun with `--merge`. It merges only the tiers `autoMergeFor` allows. High risk parks until Ian approves.
+   - The adapter reads formal reviews and check names only. When the Codex connector finds nothing, it posts a summary comment and a thumbs-up reaction instead of a formal review, so the command keeps returning `wait-for-review`. Don't wait for it. Check the comment yourself: the author is `chatgpt-codex-connector[bot]`, it names the PR's current head SHA in full, it says the review is complete, and it lists no findings. Reject a comment for an older SHA or an unfinished review. Then rerun with the verified comment through `--input`. It stands in for the connector review only. It never counts as human approval, and every other merge requirement still applies.
 4. Resolve a thread you fixed with `corepack pnpm dlx kcd-skills@1.7.0 autopilot ship-pr resolve <threadId>`.
 5. Stop at `done` or `parked`. A parked PR says why in `reason`. Tell Ian.
 
