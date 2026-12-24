@@ -28,6 +28,16 @@ Use the tiers in [Open a PR in `AGENTS.md`](../../../AGENTS.md#open-a-pr). When 
 
 Don't poll. In T3 Code, call `watch_pull_request` and end your turn. T3 wakes you on checks, comments, or conflicts.
 
+## When the connector review is missing
+
+The adapter reads formal reviews and check names. The Codex connector can finish a clean review as a summary comment with a thumbs-up reaction, so `wait-for-review` may never clear. Before you keep waiting, check the comment yourself:
+
+1. The author is `chatgpt-codex-connector[bot]`.
+2. It names the PR's current head commit, in full. Compare it with `gh pr view <number> --json headRefOid`. Reject a review of an older commit.
+3. It says the review is complete, and it lists no findings.
+
+When all three hold, pass that comment to the command with `--input` and let it check every other requirement. This is the connector's review only. It never counts as Ian's approval for high risk. When any check fails, or the comment looks partial, keep waiting.
+
 ## After merge
 
 File friction with the `friction-log` skill, one issue per durable papercut. When there was none, add the `friction-skipped` label to the PR.
