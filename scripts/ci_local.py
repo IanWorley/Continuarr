@@ -203,7 +203,7 @@ def check_gradle_wrapper() -> str | None:
     # CI's gradle/actions/setup-gradle validates the wrapper jar before any Gradle task runs.
     actual = hashlib.sha256(WRAPPER_JAR.read_bytes()).hexdigest()
     try:
-        if actual in {entry["wrapperChecksum"] for entry in json.loads(fetch(KNOWN_WRAPPER_CHECKSUMS_URL)) if "wrapperChecksum" in entry}:
+        if actual in {entry.get("wrapperChecksum") for entry in json.loads(fetch(KNOWN_WRAPPER_CHECKSUMS_URL))}:
             return None
         match = GRADLE_VERSION_PATTERN.search(WRAPPER_PROPERTIES.read_text())
         if match is None:
